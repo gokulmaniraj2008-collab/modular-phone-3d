@@ -258,6 +258,27 @@ const blackWire=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3
 blackWire.name='Battery negative lead (illustrative)';
 batteryGroup.add(blackWire);
 
+// Generic single-cell Li-Po charger/protection module; exact board layout and pinout depend on the purchased module.
+const chargeBoard=new THREE.Group();
+chargeBoard.name='1S Li-Po charger and protection board (generic; verify exact module)';
+chargeBoard.position.set(56,7,-47);
+scene.add(chargeBoard);
+const chargePcb=new THREE.Mesh(new THREE.BoxGeometry(30,1.2,19),material(0x087747,.08,.72));
+chargePcb.name='Charger module PCB';
+chargeBoard.add(chargePcb);
+function chargePart(name,w,h,d,x,y,z,mat){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ m.name=name;m.position.set(x,y,z);chargeBoard.add(m);return m;
+}
+chargePart('Li-Po charger IC package',5,.9,5,-4,1.05,-2,chip);
+chargePart('Battery protection controller',3.5,.8,3.5,5,1.05,-2,chip);
+chargePart('Protection MOSFET pair',6,.8,3,5,1.05,3,dark);
+chargePart('USB-C charging input socket (illustrative)',8,3.2,5,-12,1.5,0,metal);
+chargePart('Charge status LED',1,.5,1,-8,1.2,-6,material(0x38d66b,.1,.3));
+chargePart('Current sense resistor',3,.6,2,0,1.05,5,steel);
+for(let i=0;i<4;i++){
+ const pad=chargePart('Module connection pad',2,.18,3,10.5,0,-6+i*4,gold);
+}
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
