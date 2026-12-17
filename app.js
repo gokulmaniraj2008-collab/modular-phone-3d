@@ -226,7 +226,38 @@ for(const x of [-43,43])for(const z of [-26,26]){
 }
 
 
-// Long-press any visible board/display part for 500 ms, then drag it.
+// Exploded-view rechargeable Li-Po battery pack; dimensions are illustrative until a specific cell is selected.
+const batteryGroup=new THREE.Group();
+batteryGroup.name='3.7V Li-Po battery pack (illustrative size; verify selected cell)';
+batteryGroup.position.set(-5,8,-52);
+scene.add(batteryGroup);
+const pouchMat=material(0x9da5aa,.62,.38);
+const pouch=new THREE.Mesh(new THREE.BoxGeometry(48,5,32),pouchMat);
+pouch.name='Li-Po foil pouch cell';
+batteryGroup.add(pouch);
+const pouchSeam=new THREE.Mesh(new THREE.BoxGeometry(49,.35,2),material(0x737d84,.45,.4));
+pouchSeam.name='Battery pouch sealed edge';
+pouchSeam.position.set(0,2.55,14.5);
+batteryGroup.add(pouchSeam);
+const batteryLabel=new THREE.Mesh(new THREE.BoxGeometry(24,.08,13),material(0x252a2d,.05,.8));
+batteryLabel.name='Battery label area (3.7V nominal)';
+batteryLabel.position.set(0,2.57,0);
+batteryGroup.add(batteryLabel);
+const batteryLead=new THREE.Mesh(new THREE.BoxGeometry(10,.8,2),material(0x25282a,.05,.7));
+batteryLead.name='Battery lead cable';
+batteryLead.position.set(28,1.7,-10);
+batteryGroup.add(batteryLead);
+const redWire=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+ new THREE.Vector3(28,1.7,-10),new THREE.Vector3(34,2,-10),new THREE.Vector3(39,2,-7)
+]),16,.42,8,false),material(0xb83232,.05,.55));
+redWire.name='Battery positive lead (illustrative)';
+batteryGroup.add(redWire);
+const blackWire=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+ new THREE.Vector3(28,1.7,-12),new THREE.Vector3(34,1.8,-13),new THREE.Vector3(39,1.8,-15)
+]),16,.42,8,false),black);
+blackWire.name='Battery negative lead (illustrative)';
+batteryGroup.add(blackWire);
+
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
