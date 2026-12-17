@@ -138,8 +138,8 @@ function port(name,x,w,h,z=13.2){
  box(name+' inner tongue',w*.48,.22,.18,x,1.25,z+2.83,ivory);
 }
 port('Mini HDMI',-22,9.4,3.5);
-port('Micro USB power',-8.5,7.4,3.1);
-port('USB OTG',2.3,7.4,3.1);
+port('USB OTG',-8.5,7.4,3.1);
+port('PWR IN micro USB',2.3,7.4,3.1);
 // Unpopulated 2x20 GPIO footprint: plated through-holes, no installed pins
 for(let row=0;row<2;row++)for(let col=0;col<20;col++){
  const x=-24.13+col*2.54,z=-11.1+row*2.54;
@@ -155,8 +155,17 @@ for(let i=0;i<12;i++){
  box('Solder pad',.45,.12,1.1,x-0.82,.66,z,gold);
  box('Solder pad',.45,.12,1.1,x+0.82,.66,z,gold);
 }
-// Fine white silkscreen marks around the main packages
+// Fine white silkscreen marks around the main packages, matched to the reference photo.
 const ink=material(0xd7e4d9,.05,.7);
+const gpioOutline=material(0xe1e7df,.02,.8);
+for(const [w,d,x,z] of [[50.2,.22,0,-12.65],[50.2,.22,0,-6.05],[.22,6.6,-25,-9.35],[.22,6.6,25,-9.35]]){
+ box('GPIO header silkscreen border',w,.035,d,x,.64,z,gpioOutline);
+}
+box('GPIO pin 1 square silkscreen',1.25,.04,1.25,-24.13,.67,-11.1,gpioOutline);
+// RF shield folded seam details.
+for(const [x,z,w,d] of [[2.7,-6,.18,9.5],[16.3,-.4,.18,10.4],[9.5,-6,12.8,.16],[9.5,5.2,12.8,.16]]){
+ box('RF shield folded seam',w,.08,d,x,1.92,z,steel);
+}
 for(let i=0;i<6;i++)box('Silkscreen marking',1.3,.025,.12,-17+i*2.1, .625,7,ink);
 // Board edge copper and subtle PCB outline
 const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(65,1.2,30)),new THREE.LineBasicMaterial({color:0x78b997}));
@@ -212,7 +221,7 @@ cablePlug('Mini HDMI Type C plug at Raspberry Pi',piHdmiStart,.0,7,black);
 cablePlug('HDMI Type A plug at display',displayHdmiEnd,Math.PI,10,black);
 // USB touch-data cable from Pi Zero 2 W USB OTG port to display touch input.
 // Display-side connector type remains generic until exact display model is confirmed.
-const piUsbStart=new THREE.Vector3(2.3,1.45,15.9).applyAxisAngle(new THREE.Vector3(0,1,0),-.12);
+const piUsbStart=new THREE.Vector3(-8.5,1.45,15.9).applyAxisAngle(new THREE.Vector3(0,1,0),-.12);
 const touchUsbEnd=new THREE.Vector3(37,23.2,18);
 const touchUsbCurve=new THREE.CatmullRomCurve3([piUsbStart,new THREE.Vector3(7,8,25),new THREE.Vector3(18,26,35),new THREE.Vector3(31,28,31),touchUsbEnd]);
 const touchUsbCable=new THREE.Mesh(new THREE.TubeGeometry(touchUsbCurve,72,.48,8,false),material(0x24272b,.1,.48));
@@ -449,7 +458,7 @@ function harness(name,points,color,radius=.42){
 harness('Battery positive lead to charger B+',[[ -5,9,-52],[18,13,-48],[40,12,-47],[56,9,-47]],0xc83232);
 harness('Battery negative lead to charger B-',[[ -5,7,-54],[18,7,-55],[40,7,-53],[56,7,-50]],0x202428);
 harness('Charger protected output to boost input',[[56,8,-40],[57,8,-30],[57,8,-22]],0xc83232);
-harness('Regulated 5V path through power switch to Pi PWR IN',[[57,8,-1],[56,9,8],[56,9,22],[32,10,26],[10,5,22],[-8,2,14]],0xe0b23d);
+harness('Regulated 5V path through power switch to Pi PWR IN',[[57,8,-1],[56,9,8],[56,9,22],[32,10,26],[10,5,22],[2.3,2,14]],0xe0b23d);
 harness('Common ground return to Pi',[[56,6,-4],[56,5,10],[56,6,22],[30,5,29],[8,4,20]],0x30363b);
 // Audio, microphone, cellular and RF subsystem links.
 harness('Audio amplifier output to speaker',[[ -42,10,-12],[-48,11,-2],[-48,11,12],[-56,10,25]],0x4a9bd4);
