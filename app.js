@@ -174,15 +174,80 @@ for(const x of [-43,43])for(const z of [-26,26]){
 }
 
 
-// Tap/click the processor to highlight it; no labels or interface panels are added.
+// Long-press any visible board/display part for 500 ms, then drag it.
 const raycaster=new THREE.Raycaster();
 const pointer=new THREE.Vector2();
 let processorSelected=false;
-renderer.domElement.addEventListener('pointerup',event=>{
+let pressTimer=null, pressActive=false, draggingPart=false, draggedObject=null;
+let pressPointerId=null, downX=0, downY=0, dragPlane=null, dragOffset=null;
+const dragPlaneNormal=new THREE.Vector3(0,1,0);
+const dragPoint=new THREE.Vector3();
+const startWorld=new THREE.Vector3();
+const localWorld=new THREE.Vector3();
+const draggableRoots=[board,display];
+function setPointer(event){
  const rect=renderer.domElement.getBoundingClientRect();
  pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
  pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
  raycaster.setFromCamera(pointer,camera);
+}
+function findDraggable(event){
+ setPointer(event);
+ const hits=raycaster.intersectObjects(draggableRoots,true);
+ return hits.find(hit=>hit.object!==board && hit.object!==display && hit.object!==processorOutline && hit.object.geometry)?.object||null;
+}
+renderer.domElement.addEventListener('pointerdown',event=>{
+ if(event.button!==undefined&&event.button!==0)return;
+ clearTimeout(pressTimer);
+ pressActive=true;draggingPart=false;draggedObject=null;
+ pressPointerId=event.pointerId;downX=event.clientX;downY=event.clientY;
+ pressTimer=setTimeout(()=>{
+  if(!pressActive)return;
+  const target=findDraggable({clientX:downX,clientY:downY});
+  if(!target)return;
+  draggedObject=target;
+  draggedObject.updateWorldMatrix(true,false);
+  draggedObject.getWorldPosition(startWorld);
+  dragPlane=new THREE.Plane(dragPlaneNormal.clone(),-startWorld.y);
+  setPointer(event);
+  if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){
+   dragOffset=startWorld.clone().sub(dragPoint);
+   draggingPart=true;
+   controls.enabled=false;
+   try{renderer.domElement.setPointerCapture(pressPointerId);}catch(_){}
+  }
+ },500);
+});
+renderer.domElement.addEventListener('pointermove',event=>{
+ if(!pressActive||event.pointerId!==pressPointerId)return;
+ if(!draggingPart){
+  if(Math.hypot(event.clientX-downX,event.clientY-downY)>10){
+   clearTimeout(pressTimer);pressActive=false;
+  }
+  return;
+ }
+ setPointer(event);
+ if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){
+  localWorld.copy(dragPoint).add(dragOffset);
+  draggedObject.parent.worldToLocal(localWorld);
+  draggedObject.position.copy(localWorld);
+  draggedObject.updateMatrixWorld(true);
+ }
+ event.preventDefault();
+});
+function finishPointer(event){
+ if(event.pointerId!==pressPointerId)return;
+ clearTimeout(pressTimer);
+ pressActive=false;draggingPart=false;draggedObject=null;
+ controls.enabled=true;
+}
+renderer.domElement.addEventListener('pointerup',finishPointer);
+renderer.domElement.addEventListener('pointercancel',finishPointer);
+renderer.domElement.addEventListener('lostpointercapture',finishPointer);
+// A short tap still highlights the processor.
+renderer.domElement.addEventListener('click',event=>{
+ if(Math.hypot(event.clientX-downX,event.clientY-downY)>10)return;
+ setPointer(event);
  if(raycaster.intersectObject(processor,false).length){
   processorSelected=!processorSelected;
   processorOutline.visible=processorSelected;
