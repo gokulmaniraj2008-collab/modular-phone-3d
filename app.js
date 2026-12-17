@@ -88,6 +88,10 @@ box('RF shield seam',13.2,.12,10.6,9.5,1.95,-.4,steel);
 // microSD metal socket on left edge
 box('microSD metal socket',15.2,1.6,10.4,-24.2,1.05,1.1,steel);
 box('microSD socket opening',.12,.8,8.4,-31.86,1.12,1.1,black);
+// Removable microSD storage card, shown partially inserted into the socket.
+const sdCard=box('32 GB microSD card (storage)',11,.65,8.2,-30.9,1.18,1.1,black);
+box('microSD gold contacts',8.2,.08,2.1,-30.9,1.56,3.65,gold);
+box('microSD label surface',7.2,.035,4.2,-30.9,1.53,-.15,material(0x30383d,.02,.8));
 // CSI camera FPC connector on right edge
 box('CSI camera connector body',10.5,1.35,4.2,25.3,1.05,-4.8,black);
 box('CSI connector white latch',10.2,.65,1.05,25.3,2.02,-6.2,ivory);
