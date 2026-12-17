@@ -5,7 +5,7 @@ const host=document.querySelector('#viewer');
 const scene=new THREE.Scene();
 scene.background=new THREE.Color('#101418');
 const camera=new THREE.PerspectiveCamera(34,host.clientWidth/host.clientHeight,.1,1000);
-camera.position.set(76,65,88);
+camera.position.set(145,125,165);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(host.clientWidth,host.clientHeight);
@@ -17,7 +17,7 @@ host.appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true;
 controls.dampingFactor=.06;
-controls.target.set(0,0,0);
+controls.target.set(0,10,0);
 scene.add(new THREE.HemisphereLight(0xffffff,0x35443c,2.1));
 const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(45,90,55);scene.add(key);
 const fill=new THREE.DirectionalLight(0xb9d5ff,1.1);fill.position.set(-70,30,-45);scene.add(fill);
@@ -110,6 +110,41 @@ for(let i=0;i<6;i++)box('Silkscreen marking',1.3,.025,.12,-17+i*2.1, .625,7,ink)
 const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(65,1.2,30)),new THREE.LineBasicMaterial({color:0x78b997}));
 board.add(edge);
 board.rotation.y=-.12;
+
+// Separate exploded touchscreen module: OSOYOO 3.5-inch HDMI capacitive model.
+// Manufacturer outline: 93.44 x 60.00 x 7.00 mm; not assumed to be the user's
+// exact purchased unit until its model number is confirmed.
+const display=new THREE.Group();
+scene.add(display);
+display.position.set(0,22,0);
+const displayPcb=material(0x202a30,.12,.65);
+const bezel=material(0x080b10,.12,.28);
+const glass=new THREE.MeshPhysicalMaterial({color:0x101a28,metalness:.18,roughness:.12,clearcoat:1,clearcoatRoughness:.08});
+const lcd=material(0x172c40,.08,.2);
+function displayBox(name,w,h,d,x,y,z,mat){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.name=name;m.position.set(x,y,z);display.add(m);return m;
+}
+// Module body and black front bezel
+displayBox('3.5 inch touchscreen PCB',93.44,2.0,60,0,0,0,displayPcb);
+displayBox('Touchscreen front bezel',93.44,.8,60,0,1.4,0,bezel);
+// Active LCD glass, centred with manufacturer-listed 73.44 x 48.96 mm active area
+displayBox('Capacitive touch glass',73.44,.28,48.96,0,1.96,0,glass);
+displayBox('LCD active panel',70.8,.06,46.3,0,2.14,0,lcd);
+// Thin glass rim highlights
+const rimMat=material(0x59616a,.35,.22);
+displayBox('Display top rim',75,.12,.35,0,2.18,-24.55,rimMat);
+displayBox('Display bottom rim',75,.12,.35,0,2.18,24.55,rimMat);
+// HDMI and USB touch connector housings on the edge (connector orientation is illustrative).
+displayBox('Touchscreen micro HDMI connector',8,3.2,6,37,1.2,-22,metal);
+displayBox('Touchscreen USB-C touch connector',9,3.2,5,37,1.2,18,steel);
+// Four corner mounting holes in the display carrier (visual placeholders only).
+for(const x of [-43,43])for(const z of [-26,26]){
+ const ring=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.55,.22,24),gold);
+ ring.position.set(x,1.12,z);display.add(ring);
+ const hole=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,.24,24),black);
+ hole.position.set(x,1.15,z);display.add(hole);
+}
+
 
 // Tap/click the processor to highlight it; no labels or interface panels are added.
 const raycaster=new THREE.Raycaster();
