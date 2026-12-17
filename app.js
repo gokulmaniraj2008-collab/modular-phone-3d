@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const host=document.querySelector('#viewer');
 const scene=new THREE.Scene();
-scene.background=new THREE.Color('#101418');
+scene.background=new THREE.Color('#ffffff');
 const camera=new THREE.PerspectiveCamera(34,host.clientWidth/host.clientHeight,.1,1000);
 camera.position.set(145,125,165);
 const renderer=new THREE.WebGLRenderer({antialias:true});
@@ -456,6 +456,32 @@ harness('Audio amplifier output to speaker',[[ -42,10,-12],[-48,11,-2],[-48,11,1
 harness('Microphone signal link to Pi audio interface',[[ -56,9,58],[-45,10,48],[-32,8,30],[-18,4,14]],0x66b77a,.32);
 harness('LTE modem host data link to Pi (USB/UART choice depends on modem)',[[58,9,88],[44,10,72],[30,8,50],[18,5,26],[2,3,16]],0x9b79d0,.5);
 harness('LTE modem RF coax to external antenna',[[54,10,101],[62,12,88],[68,12,72],[68,11,58]],0x262b30,.32);
+// USB-C charging/data receptacle representation; exact footprint and pinout depend on selected connector board.
+const usbCGroup=new THREE.Group();
+usbCGroup.name='USB-C receptacle module (generic; verify footprint, CC wiring and power design)';
+usbCGroup.position.set(58,8,122);
+scene.add(usbCGroup);
+const usbPcb=new THREE.Mesh(new THREE.BoxGeometry(24,1.2,18),material(0x087747,.08,.72));
+usbPcb.name='USB-C breakout PCB';
+usbCGroup.add(usbPcb);
+const usbShell=new THREE.Mesh(new THREE.BoxGeometry(10,4.2,5.5),metal);
+usbShell.name='USB-C metal receptacle shell';
+usbShell.position.set(0,2.4,-7);
+usbCGroup.add(usbShell);
+const usbOpening=new THREE.Mesh(new THREE.BoxGeometry(6.8,1.8,.18),black);
+usbOpening.name='USB-C receptacle opening';
+usbOpening.position.set(0,2.45,-4.18);
+usbCGroup.add(usbOpening);
+const usbTongue=new THREE.Mesh(new THREE.BoxGeometry(5.2,.45,.5),ivory);
+usbTongue.name='USB-C connector tongue (illustrative)';
+usbTongue.position.set(0,2.2,-3.9);
+usbCGroup.add(usbTongue);
+for(let i=0;i<6;i++){
+ const pad=new THREE.Mesh(new THREE.BoxGeometry(1.25,.16,2.2),gold);
+ pad.name='USB-C breakout connection pad';
+ pad.position.set(-7+i*2.8,.72,5);
+ usbCGroup.add(pad);
+}
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
