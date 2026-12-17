@@ -199,27 +199,41 @@ function animate(){requestAnimationFrame(animate);controls.update();renderer.ren
 animate();
 
 
-// Make the connection guide draggable with mouse or touch.
+// Move the connection guide only after a deliberate long press.
 const guide=document.querySelector('#connection-guide');
 const guideHandle=document.querySelector('#guide-drag-handle');
 if(guide&&guideHandle){
- let dragging=false,startX=0,startY=0,left=0,top=0;
+ let dragging=false,pressing=false,startX=0,startY=0,left=0,top=0,holdTimer=null;
  guideHandle.style.cursor='grab';
- guideHandle.style.touchAction='none';
+ guideHandle.style.touchAction='pan-y';
+ guideHandle.title='Long-press, then drag to move';
  guideHandle.addEventListener('pointerdown',e=>{
-  dragging=true;startX=e.clientX;startY=e.clientY;
+  pressing=true;dragging=false;startX=e.clientX;startY=e.clientY;
   const r=guide.getBoundingClientRect();left=r.left;top=r.top;
-  guideHandle.setPointerCapture(e.pointerId);guideHandle.style.cursor='grabbing';
-  e.preventDefault();
+  holdTimer=setTimeout(()=>{
+   if(!pressing)return;
+   dragging=true;
+   guideHandle.style.cursor='grabbing';
+   guideHandle.style.touchAction='none';
+   try{guideHandle.setPointerCapture(e.pointerId);}catch(_){}
+  },500);
  });
  guideHandle.addEventListener('pointermove',e=>{
+  if(!pressing)return;
+  if(!dragging && Math.hypot(e.clientX-startX,e.clientY-startY)>9){
+   clearTimeout(holdTimer);pressing=false;return;
+  }
   if(!dragging)return;
   const x=Math.max(0,Math.min(innerWidth-guide.offsetWidth,left+e.clientX-startX));
   const y=Math.max(0,Math.min(innerHeight-guide.offsetHeight,top+e.clientY-startY));
   guide.style.left=x+'px';guide.style.top=y+'px';
   guide.style.right='auto';guide.style.bottom='auto';
+  e.preventDefault();
  });
- const stop=()=>{dragging=false;guideHandle.style.cursor='grab';};
+ const stop=()=>{
+  pressing=false;dragging=false;clearTimeout(holdTimer);
+  guideHandle.style.cursor='grab';guideHandle.style.touchAction='pan-y';
+ };
  guideHandle.addEventListener('pointerup',stop);
  guideHandle.addEventListener('pointercancel',stop);
 }
