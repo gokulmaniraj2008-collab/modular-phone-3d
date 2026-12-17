@@ -1,2 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101418"><title>3D Board</title><link rel="stylesheet" href="./style.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head><body><main id="viewer" aria-label="Interactive 3D Raspberry Pi board"></main><script type="module" src="./app.js"></script></body></html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101418"><title>3D Board</title><link rel="stylesheet" href="./style.css"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head><body><main id="viewer" aria-label="Interactive 3D Raspberry Pi board"></main>
+<aside id="connection-guide" aria-label="Connection guide">
+  <strong>CONNECTION GUIDE</strong>
+  <p><b>1. HDMI — Video</b><br>Pi Zero 2 W mini-HDMI (Type C) → display HDMI input (usually Type A; verify your display).</p>
+  <p><b>2. USB — Touch data</b><br>Pi USB OTG port → display USB touch port. Use a data-capable cable; connector depends on the display.</p>
+  <p><b>3. Power</b><br>Power the Raspberry Pi through its PWR IN port using a suitable regulated supply. Power the display as its manufacturer specifies.</p>
+  <small>Illustrative guide only: confirm the exact display model, connector pinout and power requirements before wiring.</small>
+</aside><script type="module" src="./app.js"></script></body></html>
