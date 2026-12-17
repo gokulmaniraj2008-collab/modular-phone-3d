@@ -279,6 +279,24 @@ chargePart('Current sense resistor',3,.6,2,0,1.05,5,steel);
 for(let i=0;i<4;i++){
  const pad=chargePart('Module connection pad',2,.18,3,10.5,0,-6+i*4,gold);
 }
+// 1-cell Li-Po to regulated 5V boost converter; select a module rated for the Pi's peak current.
+const boostBoard=new THREE.Group();
+boostBoard.name='1S Li-Po to 5V boost converter (current rating must be verified)';
+boostBoard.position.set(57,7,-12);
+scene.add(boostBoard);
+const boostPcb=new THREE.Mesh(new THREE.BoxGeometry(31,1.2,21),material(0x126343,.08,.72));
+boostPcb.name='5V boost converter PCB';
+boostBoard.add(boostPcb);
+function boostPart(name,w,h,d,x,y,z,mat){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ m.name=name;m.position.set(x,y,z);boostBoard.add(m);return m;
+}
+boostPart('Boost converter inductor',7,4,7,-5,2.6,-2,steel);
+boostPart('Boost converter IC',5,.9,4,4,1.1,-3,chip);
+boostPart('Input capacitor',3,2.2,3,-11,2,-5,ivory);
+boostPart('Output capacitor',3,2.2,3,10,2,-5,ivory);
+boostPart('5V output connector (illustrative)',6,3.2,5,12,1.7,7,metal);
+boostPart('Battery input connector (illustrative)',6,3.2,5,-12,1.7,7,metal);
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
