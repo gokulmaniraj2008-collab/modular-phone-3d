@@ -38,7 +38,8 @@ function line(points,color=0x57a77d,r=.11){
 // 65 x 30 mm board; PCB thickness 1.2 mm
 box('Raspberry Pi Zero 2 W PCB',65,1.2,30,0,0,0,green);
 // Copper annular mounting holes with dark centres
-for(const x of [-28,28]) for(const z of [-11.5,11.5]){
+// Official drawing: 65 x 30 mm PCB; hole centres are 3.5 mm from each edge (58 x 23 mm pattern).
+for(const x of [-29,29]) for(const z of [-11.5,11.5]){
  disc('Mounting hole copper ring',2.05,.16,x,.68,z,gold);
  disc('Mounting hole',1.45,.19,x,.77,z,black);
 }
