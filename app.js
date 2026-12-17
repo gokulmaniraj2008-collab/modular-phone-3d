@@ -96,6 +96,41 @@ box('microSD label surface',7.2,.035,4.2,-30.9,1.53,-.15,material(0x30383d,.02,.
 box('CSI camera connector body',10.5,1.35,4.2,25.3,1.05,-4.8,black);
 box('CSI connector white latch',10.2,.65,1.05,25.3,2.02,-6.2,ivory);
 for(let i=0;i<22;i++)box('CSI gold contact',.22,.08,.65,20.5+i*.46,1.82,-4.1,gold);
+// Generic camera module representation (exact sensor/module model not yet confirmed).
+const cameraModule=new THREE.Group();
+cameraModule.name='Camera module assembly (generic; verify exact model)';
+cameraModule.position.set(51,4.5,-4.8);
+board.add(cameraModule);
+const cameraPcb=new THREE.Mesh(new THREE.BoxGeometry(25,1,24),material(0x174d3b,.08,.72));
+cameraPcb.name='Camera module PCB';
+cameraModule.add(cameraPcb);
+const sensor=new THREE.Mesh(new THREE.BoxGeometry(7,.7,7),material(0x252a30,.25,.35));
+sensor.name='Camera image sensor package';
+sensor.position.set(0,.82,0);
+cameraModule.add(sensor);
+const lensBase=new THREE.Mesh(new THREE.CylinderGeometry(5.1,5.1,2.1,32),black);
+lensBase.name='Camera lens housing';
+lensBase.position.set(0,2.15,0);
+cameraModule.add(lensBase);
+const lensBarrel=new THREE.Mesh(new THREE.CylinderGeometry(3.7,4.4,4.2,32),material(0x171b20,.45,.24));
+lensBarrel.name='Camera lens barrel';
+lensBarrel.position.set(0,5.25,0);
+cameraModule.add(lensBarrel);
+const lensGlass=new THREE.Mesh(new THREE.CircleGeometry(3.2,32),new THREE.MeshPhysicalMaterial({color:0x173b59,metalness:.35,roughness:.08,clearcoat:1}));
+lensGlass.name='Camera optical glass';
+lensGlass.rotation.x=-Math.PI/2;
+lensGlass.position.set(0,7.38,0);
+cameraModule.add(lensGlass);
+// Illustrative flexible ribbon from the Pi CSI connector to the camera board.
+const cameraRibbonCurve=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(25.3,1.9,-4.8),
+ new THREE.Vector3(32,2.2,-4.8),
+ new THREE.Vector3(38,3.2,-4.8),
+ new THREE.Vector3(43.5,4.1,-4.8)
+]);
+const cameraRibbon=new THREE.Mesh(new THREE.TubeGeometry(cameraRibbonCurve,32,.48,6,false),material(0x34383a,.05,.55));
+cameraRibbon.name='Camera FPC ribbon (connector adapter compatibility must be checked)';
+board.add(cameraRibbon);
 // Mini HDMI and dual micro USB ports at lower edge
 function port(name,x,w,h,z=13.2){
  box(name+' metal shell',w,h,5.4,x,1.45,z,metal);
