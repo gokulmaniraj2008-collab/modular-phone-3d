@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { componentCatalog, conceptualRoutes, verifiedPiFacts } from './src/catalog.js';
 
 const host=document.querySelector('#viewer');
@@ -35,8 +36,12 @@ const fill=new THREE.DirectionalLight(0xb9d5ff,1.1);fill.position.set(-70,30,-45
 const board=new THREE.Group();scene.add(board);
 const material=(color,metalness=0,roughness=.55)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 const green=material(0x087747,.08,.72),dark=material(0x111820,.15,.38),chip=material(0x171b20,.15,.34),metal=material(0x9ba5aa,.82,.28),steel=material(0x69757b,.8,.3),gold=material(0xc89a45,.7,.28),ivory=material(0xe5e6d8,.05,.55),black=material(0x080b0e,.1,.3);
+function solidGeometry(w,h,d,radius=.2){
+ const limit=Math.min(w,h,d)*.45;
+ return new RoundedBoxGeometry(w,h,d,Math.min(radius,limit),2);
+}
 function box(name,w,h,d,x,y,z,mat,bevel=false){
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.name=name;mesh.position.set(x,y,z);board.add(mesh);return mesh;
+ const mesh=new THREE.Mesh(solidGeometry(w,h,d),mat);mesh.name=name;mesh.position.set(x,y,z);board.add(mesh);return mesh;
 }
 function disc(name,r,h,x,y,z,mat){
  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,32),mat);mesh.name=name;mesh.position.set(x,y,z);board.add(mesh);return mesh;
@@ -44,6 +49,64 @@ function disc(name,r,h,x,y,z,mat){
 function line(points,color=0x57a77d,r=.11){
  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
  const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,5,false),material(color,.35,.45));board.add(mesh);
+}
+function flatCableGeometry(curve,width,thickness,segments=40){
+ const positions=[];
+ const indices=[];
+ for(let i=0;i<=segments;i++){
+  const t=i/segments;
+  const center=curve.getPointAt(t);
+  const tangent=curve.getTangentAt(t).normalize();
+  let across=new THREE.Vector3(1,0,0).addScaledVector(tangent,-tangent.x);
+  if(across.lengthSq()<1e-5)across.set(0,0,1).addScaledVector(tangent,-tangent.z);
+  across.normalize();
+  const normal=new THREE.Vector3().crossVectors(tangent,across).normalize();
+  const side=across.multiplyScalar(width*.5);
+  const depth=normal.multiplyScalar(thickness*.5);
+  positions.push(
+   center.x-side.x-depth.x,center.y-side.y-depth.y,center.z-side.z-depth.z,
+   center.x+side.x-depth.x,center.y+side.y-depth.y,center.z+side.z-depth.z,
+   center.x+side.x+depth.x,center.y+side.y+depth.y,center.z+side.z+depth.z,
+   center.x-side.x+depth.x,center.y-side.y+depth.y,center.z-side.z+depth.z
+  );
+  if(i){
+   const base=i*4;
+   const previous=base-4;
+   for(let sideIndex=0;sideIndex<4;sideIndex++){
+    const next=(sideIndex+1)%4;
+    indices.push(previous+sideIndex,previous+next,base+next,previous+sideIndex,base+next,base+sideIndex);
+   }
+  }
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setIndex(indices);
+ geometry.computeVertexNormals();
+ return geometry;
+}
+function printedLabel(parent,name,lines,width,depth,x,y,z,color='#18211e'){
+ const canvas=document.createElement('canvas');
+ canvas.width=512;
+ canvas.height=192;
+ const context=canvas.getContext('2d');
+ context.clearRect(0,0,canvas.width,canvas.height);
+ context.fillStyle=color;
+ context.font='600 37px ui-monospace, monospace';
+ context.fillText(lines[0],20,68);
+ context.font='500 23px ui-monospace, monospace';
+ if(lines[1])context.fillText(lines[1],20,112);
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),4);
+ const label=new THREE.Mesh(
+  new THREE.PlaneGeometry(width,depth),
+  new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide})
+ );
+ label.name=name;
+ label.rotation.x=-Math.PI/2;
+ label.position.set(x,y,z);
+ parent.add(label);
+ return label;
 }
 // 65 x 30 mm board outline; 1.2 mm thickness is an illustrative geometry value.
 box('Raspberry Pi Zero 2 W PCB',65,1.2,30,0,0,0,green);
@@ -72,24 +135,24 @@ const processor=box('RP3A0-AU processor package',12.2,1.65,12.2,-8,1.38,-.1,proc
 // Internal memory die representation: 512 MB LPDDR2 is integrated within the RP3A0 SiP.
 // This is an illustrative internal layer, not a separately mounted RAM component.
 const ramDieMaterial=new THREE.MeshStandardMaterial({color:0x343b48,metalness:.28,roughness:.32});
-const ramDie=new THREE.Mesh(new THREE.BoxGeometry(5.2,.22,5.2),ramDieMaterial);
+const ramDie=new THREE.Mesh(solidGeometry(5.2,.22,5.2),ramDieMaterial);
 ramDie.name='Integrated 512 MB LPDDR2 RAM die (inside RP3A0 SiP)';
 ramDie.position.set(-8,2.02,-.1);
 board.add(ramDie);
 const ramDieEdge=new THREE.LineSegments(
- new THREE.EdgesGeometry(new THREE.BoxGeometry(5.2,.22,5.2)),
+ new THREE.EdgesGeometry(solidGeometry(5.2,.22,5.2)),
  new THREE.LineBasicMaterial({color:0x8bb8d8})
 );
 ramDieEdge.position.copy(ramDie.position);
 board.add(ramDieEdge);
 const processorOutline=new THREE.LineSegments(
- new THREE.EdgesGeometry(new THREE.BoxGeometry(12.5,1.9,12.5)),
+ new THREE.EdgesGeometry(solidGeometry(12.5,1.9,12.5)),
  new THREE.LineBasicMaterial({color:0xffc85a})
 );
 processorOutline.position.copy(processor.position);
 processorOutline.visible=false;
 board.add(processorOutline);
-box('RP3A0 top marking',7,.035,3.1,-8,2.23,-.3,material(0x222a30,.05,.7));
+printedLabel(board,'RP3A0-AU top marking',['RP3A0-AU'],8,2.6,-8,2.25,-.3,'#d7dcde');
 // Raspberry Pi logo-like red mark on chip
 disc('Chip logo detail',.72,.045,-11.7,2.25,-3.8,material(0xb83c38,.05,.55));
 // RF shield can, centre-right
@@ -111,13 +174,19 @@ const cameraModule=new THREE.Group();
 cameraModule.name='Camera module assembly (generic; verify exact model)';
 cameraModule.position.set(51,4.5,-4.8);
 board.add(cameraModule);
-const cameraPcb=new THREE.Mesh(new THREE.BoxGeometry(25,1,24),material(0x174d3b,.08,.72));
+const cameraPcb=new THREE.Mesh(solidGeometry(25,1,24,1.2),material(0x174d3b,.08,.72));
 cameraPcb.name='Camera module PCB';
 cameraModule.add(cameraPcb);
-const sensor=new THREE.Mesh(new THREE.BoxGeometry(7,.7,7),material(0x252a30,.25,.35));
+const sensor=new THREE.Mesh(solidGeometry(7,.7,7,.55),material(0x252a30,.25,.35));
 sensor.name='Camera image sensor package';
 sensor.position.set(0,.82,0);
 cameraModule.add(sensor);
+for(let i=0;i<10;i++){
+ const contact=new THREE.Mesh(solidGeometry(.42,.12,1.8,.05),gold);
+ contact.name='Camera flex contact (illustrative)';
+ contact.position.set(-12.15,.58,-4.8+(i-4.5)*.48);
+ cameraModule.add(contact);
+}
 const lensBase=new THREE.Mesh(new THREE.CylinderGeometry(5.1,5.1,2.1,32),black);
 lensBase.name='Camera lens housing';
 lensBase.position.set(0,2.15,0);
@@ -126,20 +195,38 @@ const lensBarrel=new THREE.Mesh(new THREE.CylinderGeometry(3.7,4.4,4.2,32),mater
 lensBarrel.name='Camera lens barrel';
 lensBarrel.position.set(0,5.25,0);
 cameraModule.add(lensBarrel);
+for(const [radius,y] of [[4.05,3.55],[3.82,4.25],[3.82,5.35],[3.55,6.35]]){
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(radius,.22,8,36),material(0x444c53,.76,.26));
+ ring.name='Camera lens retaining ring';
+ ring.rotation.x=Math.PI/2;
+ ring.position.set(0,y,0);
+ cameraModule.add(ring);
+}
 const lensGlass=new THREE.Mesh(new THREE.CircleGeometry(3.2,32),new THREE.MeshPhysicalMaterial({color:0x173b59,metalness:.35,roughness:.08,clearcoat:1}));
 lensGlass.name='Camera optical glass';
 lensGlass.rotation.x=-Math.PI/2;
 lensGlass.position.set(0,7.38,0);
 cameraModule.add(lensGlass);
+const lensReflection=new THREE.Mesh(new THREE.CircleGeometry(1.05,24),new THREE.MeshBasicMaterial({color:0x8dbbd0,transparent:true,opacity:.35}));
+lensReflection.name='Camera lens reflected highlight';
+lensReflection.rotation.x=-Math.PI/2;
+lensReflection.position.set(-.7,7.405,-.5);
+cameraModule.add(lensReflection);
+for(let i=0;i<4;i++){
+ const cap=new THREE.Mesh(solidGeometry(2.2,.45,1.3,.16),i%2?dark:ivory);
+ cap.name='Camera module passive component';
+ cap.position.set(-8+i*5,1.05,8.5);
+ cameraModule.add(cap);
+}
 // Illustrative flexible ribbon from the Pi CSI connector to the camera board.
 const cameraRibbonCurve=new THREE.CatmullRomCurve3([
  new THREE.Vector3(25.3,1.9,-4.8),
  new THREE.Vector3(32,2.2,-4.8),
- new THREE.Vector3(38,3.2,-4.8),
- new THREE.Vector3(43.5,4.1,-4.8)
+ new THREE.Vector3(37.8,4.1,-4.8),
+ new THREE.Vector3(39.2,5.08,-4.8)
 ]);
-const cameraRibbon=new THREE.Mesh(new THREE.TubeGeometry(cameraRibbonCurve,32,.48,6,false),material(0x34383a,.05,.55));
-cameraRibbon.name='Camera FPC ribbon (connector adapter compatibility must be checked)';
+const cameraRibbon=new THREE.Mesh(flatCableGeometry(cameraRibbonCurve,4.6,.16,40),material(0x222629,.08,.54));
+cameraRibbon.name='Flat camera FPC ribbon (connector adapter compatibility must be checked)';
 board.add(cameraRibbon);
 // Mini HDMI and dual micro USB ports at lower edge
 function port(name,x,w,h,z=13.2){
@@ -178,9 +265,10 @@ for(const [x,z,w,d] of [[2.7,-6,.18,9.5],[16.3,-.4,.18,10.4],[9.5,-6,12.8,.16],[
 }
 for(let i=0;i<6;i++)box('Silkscreen marking',1.3,.025,.12,-17+i*2.1, .625,7,ink);
 // Board edge copper and subtle PCB outline
-const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(65,1.2,30)),new THREE.LineBasicMaterial({color:0x78b997}));
+const edge=new THREE.LineSegments(new THREE.EdgesGeometry(solidGeometry(65,1.2,30,.8)),new THREE.LineBasicMaterial({color:0x78b997}));
 board.add(edge);
 board.rotation.y=-.12;
+printedLabel(board,'Pi board silkscreen',['Raspberry Pi','ZERO 2 W'],23,4,-15,.64,10,'#d7e4d9');
 cameraModule.position.applyAxisAngle(new THREE.Vector3(0,1,0),-.12);
 board.remove(cameraModule);
 scene.add(cameraModule);
@@ -193,17 +281,74 @@ scene.add(display);
 display.position.set(0,22,0);
 const displayPcb=material(0x202a30,.12,.65);
 const bezel=material(0x080b10,.12,.28);
-const glass=new THREE.MeshPhysicalMaterial({color:0x101a28,metalness:.18,roughness:.12,clearcoat:1,clearcoatRoughness:.08});
-const lcd=material(0x172c40,.08,.2);
+const glass=new THREE.MeshPhysicalMaterial({color:0x101a28,metalness:.12,roughness:.1,clearcoat:1,clearcoatRoughness:.06});
+function makeDisplayTexture(){
+ const canvas=document.createElement('canvas');
+ canvas.width=1024;
+ canvas.height=680;
+ const ctx=canvas.getContext('2d');
+ const background=ctx.createLinearGradient(0,0,1024,680);
+ background.addColorStop(0,'#142d39');
+ background.addColorStop(.55,'#1b4754');
+ background.addColorStop(1,'#172a43');
+ ctx.fillStyle=background;
+ ctx.fillRect(0,0,1024,680);
+ ctx.fillStyle='rgba(255,255,255,.92)';
+ ctx.font='600 35px sans-serif';
+ ctx.fillText('09:41',52,69);
+ ctx.font='22px sans-serif';
+ ctx.fillStyle='rgba(255,255,255,.72)';
+ ctx.textAlign='right';
+ ctx.fillText('Wi-Fi   100%',972,65);
+ ctx.textAlign='left';
+ ctx.fillStyle='rgba(211,240,234,.62)';
+ ctx.font='500 24px sans-serif';
+ ctx.fillText('MODULAR PHONE LAB',54,142);
+ ctx.fillStyle='#f0f7f5';
+ ctx.font='600 48px sans-serif';
+ ctx.fillText('Assembly status',54,208);
+ ctx.fillStyle='rgba(255,255,255,.68)';
+ ctx.font='26px sans-serif';
+ ctx.fillText('Pi Zero 2 W  ·  Concept build',54,254);
+ const cards=[
+  {label:'POWER',value:'UNVERIFIED',color:'#e4ae54'},
+  {label:'DISPLAY',value:'HDMI LINK',color:'#74c8ad'},
+  {label:'CAMERA',value:'CSI MODULE',color:'#8db8e8'}
+ ];
+ cards.forEach((card,index)=>{
+  const y=314+index*102;
+  ctx.fillStyle='rgba(8,20,29,.46)';
+  ctx.beginPath();
+  ctx.roundRect(48,y,928,80,16);
+  ctx.fill();
+  ctx.fillStyle=card.color;
+  ctx.beginPath();
+  ctx.arc(82,y+40,11,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.56)';
+  ctx.font='500 20px sans-serif';
+  ctx.fillText(card.label,118,y+34);
+  ctx.fillStyle='#f1f5f4';
+  ctx.font='600 22px sans-serif';
+  ctx.textAlign='right';
+  ctx.fillText(card.value,944,y+46);
+  ctx.textAlign='left';
+ });
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),4);
+ return texture;
+}
+const lcd=new THREE.MeshStandardMaterial({map:makeDisplayTexture(),roughness:.32,metalness:.04,emissive:0x142331,emissiveIntensity:.13});
 function displayBox(name,w,h,d,x,y,z,mat){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.name=name;m.position.set(x,y,z);display.add(m);return m;
+ const m=new THREE.Mesh(solidGeometry(w,h,d),mat);m.name=name;m.position.set(x,y,z);display.add(m);return m;
 }
 // Module body and black front bezel
 displayBox('3.5 inch touchscreen PCB',93.44,2.0,60,0,0,0,displayPcb);
 displayBox('Touchscreen front bezel',93.44,.8,60,0,1.4,0,bezel);
-// Active LCD glass, centred with manufacturer-listed 73.44 x 48.96 mm active area
-displayBox('Capacitive touch glass',73.44,.28,48.96,0,1.96,0,glass);
-displayBox('LCD active panel',70.8,.06,46.3,0,2.14,0,lcd);
+// The panel surface is a visual mock-up, not a verified display SKU or measured active area.
+displayBox('Capacitive touch glass (illustrative)',73.44,.28,48.96,0,1.96,0,glass);
+displayBox('LCD interface mock-up (not a product screen)',70.8,.06,46.3,0,2.14,0,lcd);
 // Thin glass rim highlights
 const rimMat=material(0x59616a,.35,.22);
 displayBox('Display top rim',75,.12,.35,0,2.18,-24.55,rimMat);
@@ -211,6 +356,9 @@ displayBox('Display bottom rim',75,.12,.35,0,2.18,24.55,rimMat);
 // HDMI and USB touch connector housings on the edge (connector orientation is illustrative).
 displayBox('Touchscreen micro HDMI connector',8,3.2,6,37,1.2,-22,metal);
 displayBox('Touchscreen USB touch connector (exact socket TBD)',9,3.2,5,37,1.2,18,steel);
+for(let i=0;i<5;i++){
+ displayBox('Display side key',2.2,1.1,1.25,45.1,1.05,-10+i*5,steel);
+}
 // HDMI video link: Pi Zero 2 W mini-HDMI (Type C) to display full-size HDMI (Type A).
 // Exploded-view cable is schematic; exact display connector must be checked on the purchased module.
 const piHdmiStart=new THREE.Vector3(-22,1.55,15.9).applyAxisAngle(new THREE.Vector3(0,1,0),-.12);
@@ -227,8 +375,8 @@ const hdmiCable=new THREE.Mesh(new THREE.TubeGeometry(hdmiCurve,80,.72,10,false)
 hdmiCable.name='Mini HDMI to full-size HDMI video cable';scene.add(hdmiCable);
 function cablePlug(name,pos,rotY,length,mat){
  const g=new THREE.Group();g.name=name;g.position.copy(pos);g.rotation.y=rotY;scene.add(g);
- const shell=new THREE.Mesh(new THREE.BoxGeometry(length,2.5,5.5),mat);g.add(shell);
- const tip=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.6,4.2),steel);tip.position.x=length/2+1;g.add(tip);
+ const shell=new THREE.Mesh(solidGeometry(length,2.5,5.5,.7),mat);g.add(shell);
+ const tip=new THREE.Mesh(solidGeometry(2.2,1.6,4.2,.35),steel);tip.position.x=length/2+1;g.add(tip);
 }
 cablePlug('Mini HDMI Type C plug at Raspberry Pi',piHdmiStart,.0,7,black);
 cablePlug('HDMI Type A plug at display',displayHdmiEnd,Math.PI,10,black);
@@ -254,18 +402,19 @@ batteryGroup.name='3.7V Li-Po battery pack (illustrative size; verify selected c
 batteryGroup.position.set(-5,8,-52);
 scene.add(batteryGroup);
 const pouchMat=material(0x9da5aa,.62,.38);
-const pouch=new THREE.Mesh(new THREE.BoxGeometry(48,5,32),pouchMat);
+const pouch=new THREE.Mesh(solidGeometry(48,5,32,1.8),pouchMat);
 pouch.name='Li-Po foil pouch cell';
 batteryGroup.add(pouch);
-const pouchSeam=new THREE.Mesh(new THREE.BoxGeometry(49,.35,2),material(0x737d84,.45,.4));
+const pouchSeam=new THREE.Mesh(solidGeometry(49,.35,2,.15),material(0x737d84,.45,.4));
 pouchSeam.name='Battery pouch sealed edge';
 pouchSeam.position.set(0,2.55,14.5);
 batteryGroup.add(pouchSeam);
-const batteryLabel=new THREE.Mesh(new THREE.BoxGeometry(24,.08,13),material(0x252a2d,.05,.8));
+const batteryLabel=new THREE.Mesh(solidGeometry(24,.08,13,.035),material(0x252a2d,.05,.8));
 batteryLabel.name='Battery label area (3.7V nominal)';
 batteryLabel.position.set(0,2.57,0);
 batteryGroup.add(batteryLabel);
-const batteryLead=new THREE.Mesh(new THREE.BoxGeometry(10,.8,2),material(0x25282a,.05,.7));
+printedLabel(batteryGroup,'Battery identification label',['1S Li-Po','VERIFY CELL'],23,8,0,2.63,0,'#e3e5e3');
+const batteryLead=new THREE.Mesh(solidGeometry(10,.8,2,.3),material(0x25282a,.05,.7));
 batteryLead.name='Battery lead cable';
 batteryLead.position.set(28,1.7,-10);
 batteryGroup.add(batteryLead);
@@ -285,11 +434,12 @@ const chargeBoard=new THREE.Group();
 chargeBoard.name='1S Li-Po charger and protection board (generic; verify exact module)';
 chargeBoard.position.set(56,7,-47);
 scene.add(chargeBoard);
-const chargePcb=new THREE.Mesh(new THREE.BoxGeometry(30,1.2,19),material(0x087747,.08,.72));
+const chargePcb=new THREE.Mesh(solidGeometry(30,1.2,19,1),material(0x087747,.08,.72));
 chargePcb.name='Charger module PCB';
 chargeBoard.add(chargePcb);
+printedLabel(chargeBoard,'Generic charger silkscreen',['CHARGER','PART TBD'],16,3,0,.62,7,'#d7e4d9');
 function chargePart(name,w,h,d,x,y,z,mat){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ const m=new THREE.Mesh(solidGeometry(w,h,d),mat);
  m.name=name;m.position.set(x,y,z);chargeBoard.add(m);return m;
 }
 chargePart('Li-Po charger IC package',5,.9,5,-4,1.05,-2,chip);
@@ -306,11 +456,12 @@ const boostBoard=new THREE.Group();
 boostBoard.name='1S Li-Po to 5V boost converter (current rating must be verified)';
 boostBoard.position.set(57,7,-12);
 scene.add(boostBoard);
-const boostPcb=new THREE.Mesh(new THREE.BoxGeometry(31,1.2,21),material(0x126343,.08,.72));
+const boostPcb=new THREE.Mesh(solidGeometry(31,1.2,21,1),material(0x126343,.08,.72));
 boostPcb.name='5V boost converter PCB';
 boostBoard.add(boostPcb);
+printedLabel(boostBoard,'Generic boost silkscreen',['5V REGULATOR','RATING TBD'],20,3,-1,.62,7.8,'#d7e4d9');
 function boostPart(name,w,h,d,x,y,z,mat){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ const m=new THREE.Mesh(solidGeometry(w,h,d),mat);
  m.name=name;m.position.set(x,y,z);boostBoard.add(m);return m;
 }
 boostPart('Boost converter inductor',7,4,7,-5,2.6,-2,steel);
@@ -324,13 +475,13 @@ const powerSwitch=new THREE.Group();
 powerSwitch.name='Main power ON/OFF switch (generic SPST)';
 powerSwitch.position.set(56,8,22);
 scene.add(powerSwitch);
-const switchBase=new THREE.Mesh(new THREE.BoxGeometry(22,2.5,12),material(0x242a30,.2,.65));
+const switchBase=new THREE.Mesh(solidGeometry(22,2.5,12,1),material(0x242a30,.2,.65));
 switchBase.name='Power switch housing';powerSwitch.add(switchBase);
-const switchSlider=new THREE.Mesh(new THREE.BoxGeometry(9,3,8),material(0x9ba4ad,.25,.4));
+const switchSlider=new THREE.Mesh(solidGeometry(9,3,8,1.2),material(0x9ba4ad,.25,.4));
 switchSlider.name='ON/OFF slider';switchSlider.position.set(-2,2.4,0);powerSwitch.add(switchSlider);
 const switchTermMat=material(0xb88a3b,.35,.35);
 for(const x of [-7,0,7]){
- const terminal=new THREE.Mesh(new THREE.BoxGeometry(2.2,1,3),switchTermMat);
+ const terminal=new THREE.Mesh(solidGeometry(2.2,1,3,.25),switchTermMat);
  terminal.name='Switch solder terminal';terminal.position.set(x,-1.2,0);powerSwitch.add(terminal);
 }
 // Generic miniature phone speaker assembly; dimensions and connector are illustrative until the exact speaker is confirmed.
@@ -340,7 +491,7 @@ speakerGroup.position.set(-57,8,25);
 scene.add(speakerGroup);
 const speakerFrameMat=material(0x333b40,.48,.42);
 const speakerConeMat=material(0x171d22,.12,.68);
-const speakerFrame=new THREE.Mesh(new THREE.BoxGeometry(30,3.2,20),speakerFrameMat);
+const speakerFrame=new THREE.Mesh(solidGeometry(30,3.2,20,1),speakerFrameMat);
 speakerFrame.name='Speaker metal frame';
 speakerGroup.add(speakerFrame);
 const speakerMagnet=new THREE.Mesh(new THREE.CylinderGeometry(6.2,6.2,5,32),material(0x252a30,.22,.5));
@@ -357,7 +508,7 @@ speakerDustCap.scale.y=.35;
 speakerDustCap.position.set(0,3.9,0);
 speakerGroup.add(speakerDustCap);
 for(const x of [-11,11]){
- const terminal=new THREE.Mesh(new THREE.BoxGeometry(3,1.2,2.5),gold);
+ const terminal=new THREE.Mesh(solidGeometry(3,1.2,2.5,.25),gold);
  terminal.name='Speaker electrical terminal';
  terminal.position.set(x,2.2,0);
  speakerGroup.add(terminal);
@@ -367,11 +518,12 @@ const ampGroup=new THREE.Group();
 ampGroup.name='Mono audio amplifier module (generic; verify exact board and speaker match)';
 ampGroup.position.set(-56,8,-12);
 scene.add(ampGroup);
-const ampPcb=new THREE.Mesh(new THREE.BoxGeometry(28,1.2,19),material(0x087747,.08,.72));
+const ampPcb=new THREE.Mesh(solidGeometry(28,1.2,19,1),material(0x087747,.08,.72));
 ampPcb.name='Audio amplifier PCB';
 ampGroup.add(ampPcb);
+printedLabel(ampGroup,'Generic audio silkscreen',['AUDIO AMP','PART TBD'],17,3,-1,.62,7.7,'#d7e4d9');
 function ampPart(name,w,h,d,x,y,z,mat){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ const m=new THREE.Mesh(solidGeometry(w,h,d),mat);
  m.name=name;m.position.set(x,y,z);ampGroup.add(m);return m;
 }
 ampPart('Audio amplifier IC package',7,1.6,7,-2,1.4,-1,chip);
@@ -388,10 +540,11 @@ const micGroup=new THREE.Group();
 micGroup.name='MEMS microphone module (generic; verify interface and pinout)';
 micGroup.position.set(-56,8,58);
 scene.add(micGroup);
-const micPcb=new THREE.Mesh(new THREE.BoxGeometry(19,1.2,15),material(0x087747,.08,.72));
+const micPcb=new THREE.Mesh(solidGeometry(19,1.2,15,1),material(0x087747,.08,.72));
 micPcb.name='Microphone breakout PCB';
 micGroup.add(micPcb);
-const micCan=new THREE.Mesh(new THREE.BoxGeometry(5.2,2.4,5.2),metal);
+printedLabel(micGroup,'Generic microphone silkscreen',['MIC MODULE','INTERFACE TBD'],17,3,0,.62,6,'#d7e4d9');
+const micCan=new THREE.Mesh(solidGeometry(5.2,2.4,5.2,.8),metal);
 micCan.name='MEMS microphone package';
 micCan.position.set(0,1.8,0);
 micGroup.add(micCan);
@@ -400,7 +553,7 @@ micPort.name='Microphone acoustic port';
 micPort.position.set(0,3.05,0);
 micGroup.add(micPort);
 for(let i=0;i<4;i++){
- const pad=new THREE.Mesh(new THREE.BoxGeometry(2.2,.18,3),gold);
+ const pad=new THREE.Mesh(solidGeometry(2.2,.18,3,.08),gold);
  pad.name='Microphone module connection pad';
  pad.position.set(7.5,0,-5.2+i*3.45);
  micGroup.add(pad);
@@ -410,10 +563,10 @@ const antennaGroup=new THREE.Group();
 antennaGroup.name='External Wi-Fi/Bluetooth antenna (optional; RF compatibility must be verified)';
 antennaGroup.position.set(58,8,58);
 scene.add(antennaGroup);
-const antennaPcb=new THREE.Mesh(new THREE.BoxGeometry(25,1.1,12),material(0x087747,.08,.72));
+const antennaPcb=new THREE.Mesh(solidGeometry(25,1.1,12,1),material(0x087747,.08,.72));
 antennaPcb.name='Antenna carrier PCB';
 antennaGroup.add(antennaPcb);
-const antennaElement=new THREE.Mesh(new THREE.BoxGeometry(18,.35,2.2),gold);
+const antennaElement=new THREE.Mesh(solidGeometry(18,.35,2.2,.1),gold);
 antennaElement.name='Printed antenna trace (illustrative)';
 antennaElement.position.set(-1,.8,0);
 antennaGroup.add(antennaElement);
@@ -433,22 +586,23 @@ const cellularGroup=new THREE.Group();
 cellularGroup.name='LTE cellular modem and nano-SIM reader (generic; verify modem bands, carrier and pinout)';
 cellularGroup.position.set(58,8,88);
 scene.add(cellularGroup);
-const cellularPcb=new THREE.Mesh(new THREE.BoxGeometry(34,1.2,25),material(0x087747,.08,.72));
+const cellularPcb=new THREE.Mesh(solidGeometry(34,1.2,25,1),material(0x087747,.08,.72));
 cellularPcb.name='LTE modem breakout PCB';
 cellularGroup.add(cellularPcb);
-const modemShield=new THREE.Mesh(new THREE.BoxGeometry(17,3.2,14),metal);
+printedLabel(cellularGroup,'Generic modem silkscreen',['LTE MODEM','BANDS TBD'],18,3,-12,.62,-8,'#d7e4d9');
+const modemShield=new THREE.Mesh(solidGeometry(17,3.2,14,1.2),metal);
 modemShield.name='LTE modem RF shield';
 modemShield.position.set(-4,2.1,-1);
 cellularGroup.add(modemShield);
-const simSocket=new THREE.Mesh(new THREE.BoxGeometry(15,1.6,12),steel);
+const simSocket=new THREE.Mesh(solidGeometry(15,1.6,12,.8),steel);
 simSocket.name='Nano-SIM card socket';
 simSocket.position.set(10,1.5,2);
 cellularGroup.add(simSocket);
-const simCard=new THREE.Mesh(new THREE.BoxGeometry(11,.45,8),gold);
+const simCard=new THREE.Mesh(solidGeometry(11,.45,8,.35),gold);
 simCard.name='Nano-SIM card (removable)';
 simCard.position.set(10,2.5,2);
 cellularGroup.add(simCard);
-const modemConnector=new THREE.Mesh(new THREE.BoxGeometry(6,3,5),black);
+const modemConnector=new THREE.Mesh(solidGeometry(6,3,5,.65),black);
 modemConnector.name='Modem host interface connector (USB/UART depends on module)';
 modemConnector.position.set(-15,1.8,7);
 cellularGroup.add(modemConnector);
@@ -483,23 +637,24 @@ const usbCGroup=new THREE.Group();
 usbCGroup.name='USB-C receptacle module (generic; verify footprint, CC wiring and power design)';
 usbCGroup.position.set(58,8,122);
 scene.add(usbCGroup);
-const usbPcb=new THREE.Mesh(new THREE.BoxGeometry(24,1.2,18),material(0x087747,.08,.72));
+const usbPcb=new THREE.Mesh(solidGeometry(24,1.2,18,1),material(0x087747,.08,.72));
 usbPcb.name='USB-C breakout PCB';
 usbCGroup.add(usbPcb);
-const usbShell=new THREE.Mesh(new THREE.BoxGeometry(10,4.2,5.5),metal);
+printedLabel(usbCGroup,'Generic USB-C silkscreen',['USB-C','POWER DESIGN TBD'],19,3,0,.62,6.8,'#d7e4d9');
+const usbShell=new THREE.Mesh(solidGeometry(10,4.2,5.5,1.8),metal);
 usbShell.name='USB-C metal receptacle shell';
 usbShell.position.set(0,2.4,-7);
 usbCGroup.add(usbShell);
-const usbOpening=new THREE.Mesh(new THREE.BoxGeometry(6.8,1.8,.18),black);
+const usbOpening=new THREE.Mesh(solidGeometry(6.8,1.8,.18,.08),black);
 usbOpening.name='USB-C receptacle opening';
 usbOpening.position.set(0,2.45,-4.18);
 usbCGroup.add(usbOpening);
-const usbTongue=new THREE.Mesh(new THREE.BoxGeometry(5.2,.45,.5),ivory);
+const usbTongue=new THREE.Mesh(solidGeometry(5.2,.45,.5,.18),ivory);
 usbTongue.name='USB-C connector tongue (illustrative)';
 usbTongue.position.set(0,2.2,-3.9);
 usbCGroup.add(usbTongue);
 for(let i=0;i<6;i++){
- const pad=new THREE.Mesh(new THREE.BoxGeometry(1.25,.16,2.2),gold);
+ const pad=new THREE.Mesh(solidGeometry(1.25,.16,2.2,.07),gold);
  pad.name='USB-C breakout connection pad';
  pad.position.set(-7+i*2.8,.72,5);
  usbCGroup.add(pad);
@@ -518,12 +673,12 @@ motorCap.name='Vibration motor cover';
 motorCap.rotation.x=Math.PI/2;
 motorCap.position.z=2.4;
 vibrationGroup.add(motorCap);
-const eccentricWeight=new THREE.Mesh(new THREE.BoxGeometry(7,3,3),dark);
+const eccentricWeight=new THREE.Mesh(solidGeometry(7,3,3,.7),dark);
 eccentricWeight.name='Eccentric rotating mass (internal illustrative detail)';
 eccentricWeight.position.set(2,1,0);
 vibrationGroup.add(eccentricWeight);
 for(const x of [-3,3]){
- const pad=new THREE.Mesh(new THREE.BoxGeometry(2,.5,4),gold);
+ const pad=new THREE.Mesh(solidGeometry(2,.5,4,.2),gold);
  pad.name='Vibration motor electrical terminal';
  pad.position.set(x,-9,0);
  vibrationGroup.add(pad);

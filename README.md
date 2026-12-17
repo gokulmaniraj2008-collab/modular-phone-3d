@@ -27,11 +27,12 @@ The static build is written to `dist/`. The project has no npm runtime dependenc
 - Select components in the scene or component list, inspect their model notes, and move them on the horizontal plane.
 - Hide or restore individual modules, save arrangements to browser local storage, and reset the original layout.
 - Toggle conceptual cable paths and inspect the electrical reference panel.
+- Rounded package and PCB edges, metallic connector details, a flat camera flex, optical lens rings, and a generated display mock-up.
 - Responsive controls for desktop and touch devices.
 
 ## Engineering accuracy and safety
 
-Only the Pi Zero 2 W board outline is identified as a verified mechanical reference. The other component geometry is illustrative; it is not dimensionally or electrically verified against a particular manufacturer part. Visible routes are conceptual only and must not be used as wiring instructions.
+Only the Pi Zero 2 W board outline is identified as a verified mechanical reference. The other component geometry and generated screen graphics are illustrative; rounded edges and added surface detail do not make a model product-exact or dimensionally/electrically verified. Visible routes are conceptual only and must not be used as wiring instructions.
 
 The reference panel links to Raspberry Pi manufacturer material and highlights the board's 5 V micro-USB PWR IN, 3.3 V GPIO logic, camera/flex compatibility caveat, and the fact that USB-C is not a direct replacement for the power connector. Select and verify each battery, protection/charger, boost converter, switch, display, camera, audio, haptic, and LTE module before connecting hardware. In particular, verify charging chemistry and limits, current under peak load, regulated output, connector orientation, interface voltage, RF bands, and antenna requirements. No battery-to-Pi wiring or pin-to-pin module connection is certified by this concept.
 
