@@ -53,8 +53,18 @@ for(let i=0;i<8;i++){
  box('Resistor end cap',.28,.58,1.1,x-1,.94,8,gold);
  box('Resistor end cap',.28,.58,1.1,x+1,.94,8,gold);
 }
-// RP3A0 system-in-package (CPU and RAM integrated)
-box('RP3A0-AU system-in-package',12.2,1.65,12.2,-8,1.38,-.1,chip);
+// First selectable component: RP3A0-AU processor package (CPU + RAM integrated)
+const processorMaterial=chip.clone();
+processorMaterial.emissive=new THREE.Color(0x000000);
+processorMaterial.emissiveIntensity=.75;
+const processor=box('RP3A0-AU processor package',12.2,1.65,12.2,-8,1.38,-.1,processorMaterial);
+const processorOutline=new THREE.LineSegments(
+ new THREE.EdgesGeometry(new THREE.BoxGeometry(12.5,1.9,12.5)),
+ new THREE.LineBasicMaterial({color:0xffc85a})
+);
+processorOutline.position.copy(processor.position);
+processorOutline.visible=false;
+board.add(processorOutline);
 box('RP3A0 top marking',7,.035,3.1,-8,2.23,-.3,material(0x222a30,.05,.7));
 // Raspberry Pi logo-like red mark on chip
 disc('Chip logo detail',.72,.045,-11.7,2.25,-3.8,material(0xb83c38,.05,.55));
@@ -99,6 +109,22 @@ for(let i=0;i<6;i++)box('Silkscreen marking',1.3,.025,.12,-17+i*2.1, .625,7,ink)
 const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(65,1.2,30)),new THREE.LineBasicMaterial({color:0x78b997}));
 board.add(edge);
 board.rotation.y=-.12;
+
+// Tap/click the processor to highlight it; no labels or interface panels are added.
+const raycaster=new THREE.Raycaster();
+const pointer=new THREE.Vector2();
+let processorSelected=false;
+renderer.domElement.addEventListener('pointerup',event=>{
+ const rect=renderer.domElement.getBoundingClientRect();
+ pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
+ pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ if(raycaster.intersectObject(processor,false).length){
+  processorSelected=!processorSelected;
+  processorOutline.visible=processorSelected;
+  processorMaterial.emissive.setHex(processorSelected?0x49300b:0x000000);
+ }
+});
 
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
