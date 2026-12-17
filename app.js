@@ -297,6 +297,20 @@ boostPart('Input capacitor',3,2.2,3,-11,2,-5,ivory);
 boostPart('Output capacitor',3,2.2,3,10,2,-5,ivory);
 boostPart('5V output connector (illustrative)',6,3.2,5,12,1.7,7,metal);
 boostPart('Battery input connector (illustrative)',6,3.2,5,-12,1.7,7,metal);
+// Main battery power switch (generic SPST slide switch; verify the purchased switch rating and pinout).
+const powerSwitch=new THREE.Group();
+powerSwitch.name='Main power ON/OFF switch (generic SPST)';
+powerSwitch.position.set(56,8,22);
+scene.add(powerSwitch);
+const switchBase=new THREE.Mesh(new THREE.BoxGeometry(22,2.5,12),material(0x242a30,.2,.65));
+switchBase.name='Power switch housing';powerSwitch.add(switchBase);
+const switchSlider=new THREE.Mesh(new THREE.BoxGeometry(9,3,8),material(0x9ba4ad,.25,.4));
+switchSlider.name='ON/OFF slider';switchSlider.position.set(-2,2.4,0);powerSwitch.add(switchSlider);
+const switchTermMat=material(0xb88a3b,.35,.35);
+for(const x of [-7,0,7]){
+ const terminal=new THREE.Mesh(new THREE.BoxGeometry(2.2,1,3),switchTermMat);
+ terminal.name='Switch solder terminal';terminal.position.set(x,-1.2,0);powerSwitch.add(terminal);
+}
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
