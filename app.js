@@ -311,6 +311,35 @@ for(const x of [-7,0,7]){
  const terminal=new THREE.Mesh(new THREE.BoxGeometry(2.2,1,3),switchTermMat);
  terminal.name='Switch solder terminal';terminal.position.set(x,-1.2,0);powerSwitch.add(terminal);
 }
+// Generic miniature phone speaker assembly; dimensions and connector are illustrative until the exact speaker is confirmed.
+const speakerGroup=new THREE.Group();
+speakerGroup.name='Miniature phone loudspeaker assembly (generic; verify impedance and power rating)';
+speakerGroup.position.set(-57,8,25);
+scene.add(speakerGroup);
+const speakerFrameMat=material(0x333b40,.48,.42);
+const speakerConeMat=material(0x171d22,.12,.68);
+const speakerFrame=new THREE.Mesh(new THREE.BoxGeometry(30,3.2,20),speakerFrameMat);
+speakerFrame.name='Speaker metal frame';
+speakerGroup.add(speakerFrame);
+const speakerMagnet=new THREE.Mesh(new THREE.CylinderGeometry(6.2,6.2,5,32),material(0x252a30,.22,.5));
+speakerMagnet.name='Speaker magnet';
+speakerMagnet.position.set(0,-4,0);
+speakerGroup.add(speakerMagnet);
+const speakerCone=new THREE.Mesh(new THREE.CylinderGeometry(2.2,8.2,2.4,40,1,true),speakerConeMat);
+speakerCone.name='Speaker cone';
+speakerCone.position.set(0,2.7,0);
+speakerGroup.add(speakerCone);
+const speakerDustCap=new THREE.Mesh(new THREE.SphereGeometry(2.5,24,12),black);
+speakerDustCap.name='Speaker dust cap';
+speakerDustCap.scale.y=.35;
+speakerDustCap.position.set(0,3.9,0);
+speakerGroup.add(speakerDustCap);
+for(const x of [-11,11]){
+ const terminal=new THREE.Mesh(new THREE.BoxGeometry(3,1.2,2.5),gold);
+ terminal.name='Speaker electrical terminal';
+ terminal.position.set(x,2.2,0);
+ speakerGroup.add(terminal);
+}
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
