@@ -482,6 +482,30 @@ for(let i=0;i<6;i++){
  pad.position.set(-7+i*2.8,.72,5);
  usbCGroup.add(pad);
 }
+// Generic coin-type ERM vibration motor assembly; voltage, size and drive circuit must match the selected motor.
+const vibrationGroup=new THREE.Group();
+vibrationGroup.name='ERM vibration motor module (generic; verify rated voltage and driver)';
+vibrationGroup.position.set(-58,8,122);
+scene.add(vibrationGroup);
+const motorCan=new THREE.Mesh(new THREE.CylinderGeometry(9,9,4.5,40),steel);
+motorCan.name='Coin vibration motor metal can';
+motorCan.rotation.x=Math.PI/2;
+vibrationGroup.add(motorCan);
+const motorCap=new THREE.Mesh(new THREE.CylinderGeometry(8.2,8.2,.8,40),material(0x9da7ad,.7,.3));
+motorCap.name='Vibration motor cover';
+motorCap.rotation.x=Math.PI/2;
+motorCap.position.z=2.4;
+vibrationGroup.add(motorCap);
+const eccentricWeight=new THREE.Mesh(new THREE.BoxGeometry(7,3,3),dark);
+eccentricWeight.name='Eccentric rotating mass (internal illustrative detail)';
+eccentricWeight.position.set(2,1,0);
+vibrationGroup.add(eccentricWeight);
+for(const x of [-3,3]){
+ const pad=new THREE.Mesh(new THREE.BoxGeometry(2,.5,4),gold);
+ pad.name='Vibration motor electrical terminal';
+ pad.position.set(x,-9,0);
+ vibrationGroup.add(pad);
+}
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
