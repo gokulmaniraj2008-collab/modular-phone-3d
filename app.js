@@ -137,6 +137,27 @@ displayBox('Display bottom rim',75,.12,.35,0,2.18,24.55,rimMat);
 // HDMI and USB touch connector housings on the edge (connector orientation is illustrative).
 displayBox('Touchscreen micro HDMI connector',8,3.2,6,37,1.2,-22,metal);
 displayBox('Touchscreen USB-C touch connector',9,3.2,5,37,1.2,18,steel);
+// HDMI video link: Pi Zero 2 W mini-HDMI (Type C) to display full-size HDMI (Type A).
+// Exploded-view cable is schematic; exact display connector must be checked on the purchased module.
+const piHdmiStart=new THREE.Vector3(-22,1.55,15.9).applyAxisAngle(new THREE.Vector3(0,1,0),-.12);
+const displayHdmiEnd=new THREE.Vector3(37,23.2,-22);
+const hdmiCurve=new THREE.CatmullRomCurve3([
+ piHdmiStart,
+ new THREE.Vector3(-30,9,24),
+ new THREE.Vector3(-12,28,35),
+ new THREE.Vector3(18,30,15),
+ new THREE.Vector3(32,26,-8),
+ displayHdmiEnd
+]);
+const hdmiCable=new THREE.Mesh(new THREE.TubeGeometry(hdmiCurve,80,.72,10,false),material(0x17191c,.12,.42));
+hdmiCable.name='Mini HDMI to full-size HDMI video cable';scene.add(hdmiCable);
+function cablePlug(name,pos,rotY,length,mat){
+ const g=new THREE.Group();g.name=name;g.position.copy(pos);g.rotation.y=rotY;scene.add(g);
+ const shell=new THREE.Mesh(new THREE.BoxGeometry(length,2.5,5.5),mat);g.add(shell);
+ const tip=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.6,4.2),steel);tip.position.x=length/2+1;g.add(tip);
+}
+cablePlug('Mini HDMI Type C plug at Raspberry Pi',piHdmiStart,.0,7,black);
+cablePlug('HDMI Type A plug at display',displayHdmiEnd,Math.PI,10,black);
 // Four corner mounting holes in the display carrier (visual placeholders only).
 for(const x of [-43,43])for(const z of [-26,26]){
  const ring=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.55,.22,24),gold);
