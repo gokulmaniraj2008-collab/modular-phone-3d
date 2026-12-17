@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const host=document.querySelector('#viewer');
-const scene=new THREE.Scene();scene.background=new THREE.Color('#0e1729');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#101418');
 const camera=new THREE.PerspectiveCamera(38,host.clientWidth/host.clientHeight,.1,1000);camera.position.set(75,65,90);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(host.clientWidth,host.clientHeight);host.appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,0,0);
 scene.add(new THREE.HemisphereLight(0xffffff,0x53617d,2));const light=new THREE.DirectionalLight(0xffffff,2.3);light.position.set(80,100,90);scene.add(light);
-const grid=new THREE.GridHelper(130,26,0x34445f,0x233149);grid.position.y=-8;scene.add(grid);
+
 const board=new THREE.Group();scene.add(board);
 const mat=(color,metalness=0,roughness=.6)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 const pcb=mat(0x167b58,.15,.65),black=mat(0x151b25,.25,.4),silver=mat(0x9ba8b8,.7,.3),gold=mat(0xc49a45,.65,.35),white=mat(0xdce5e8,.1,.5);
@@ -34,6 +34,6 @@ box('GPIO header base',4,1.2,22,-21,.8,0,black);
 box('microSD card slot',16,1.4,11,15,-1.2,0,silver);
 for(let i=0;i<14;i++)box('Small component',1.2,.7,1.1,-20+(i%7)*5,.9,5+Math.floor(i/7)*3,black);
 const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(65,1.2,30)),new THREE.LineBasicMaterial({color:0x8be0c0}));board.add(outline);
-const reset=()=>{camera.position.set(75,65,90);controls.target.set(0,0,0);controls.update();};document.querySelector('#resetView').addEventListener('click',reset);
+
 function resize(){const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}new ResizeObserver(resize).observe(host);
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
