@@ -383,6 +383,29 @@ for(let i=0;i<4;i++){
  pad.position.set(7.5,0,-5.2+i*3.45);
  micGroup.add(pad);
 }
+// External 2.4 GHz antenna representation; Pi Zero 2 W already has onboard wireless circuitry and a PCB antenna.
+const antennaGroup=new THREE.Group();
+antennaGroup.name='External Wi-Fi/Bluetooth antenna (optional; RF compatibility must be verified)';
+antennaGroup.position.set(58,8,58);
+scene.add(antennaGroup);
+const antennaPcb=new THREE.Mesh(new THREE.BoxGeometry(25,1.1,12),material(0x087747,.08,.72));
+antennaPcb.name='Antenna carrier PCB';
+antennaGroup.add(antennaPcb);
+const antennaElement=new THREE.Mesh(new THREE.BoxGeometry(18,.35,2.2),gold);
+antennaElement.name='Printed antenna trace (illustrative)';
+antennaElement.position.set(-1,.8,0);
+antennaGroup.add(antennaElement);
+const antennaFeed=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,7,16),metal);
+antennaFeed.name='Antenna feed connector (illustrative)';
+antennaFeed.rotation.z=Math.PI/2;
+antennaFeed.position.set(12,1.2,0);
+antennaGroup.add(antennaFeed);
+const antennaCableCurve=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(12,1.2,0),new THREE.Vector3(17,2.4,0),new THREE.Vector3(21,2.2,1)
+]);
+const antennaCable=new THREE.Mesh(new THREE.TubeGeometry(antennaCableCurve,20,.42,8,false),black);
+antennaCable.name='RF coax pigtail (connector compatibility must be verified)';
+antennaGroup.add(antennaCable);
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
