@@ -197,3 +197,29 @@ function resize(){
 new ResizeObserver(resize).observe(host);
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
 animate();
+
+
+// Make the connection guide draggable with mouse or touch.
+const guide=document.querySelector('#connection-guide');
+const guideHandle=document.querySelector('#guide-drag-handle');
+if(guide&&guideHandle){
+ let dragging=false,startX=0,startY=0,left=0,top=0;
+ guideHandle.style.cursor='grab';
+ guideHandle.style.touchAction='none';
+ guideHandle.addEventListener('pointerdown',e=>{
+  dragging=true;startX=e.clientX;startY=e.clientY;
+  const r=guide.getBoundingClientRect();left=r.left;top=r.top;
+  guideHandle.setPointerCapture(e.pointerId);guideHandle.style.cursor='grabbing';
+  e.preventDefault();
+ });
+ guideHandle.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const x=Math.max(0,Math.min(innerWidth-guide.offsetWidth,left+e.clientX-startX));
+  const y=Math.max(0,Math.min(innerHeight-guide.offsetHeight,top+e.clientY-startY));
+  guide.style.left=x+'px';guide.style.top=y+'px';
+  guide.style.right='auto';guide.style.bottom='auto';
+ });
+ const stop=()=>{dragging=false;guideHandle.style.cursor='grab';};
+ guideHandle.addEventListener('pointerup',stop);
+ guideHandle.addEventListener('pointercancel',stop);
+}
