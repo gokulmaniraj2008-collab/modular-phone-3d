@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1020"><title>Modular Phone 3D Studio</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header><div><span class="eyebrow">PERSONAL HARDWARE LAB</span><h1>Modular Phone <em>3D Studio</em></h1></div><div class="header-actions"><button id="resetView">Reset view</button><button id="exportStl" class="primary">Export STL</button></div></header>
+<main>
+<section class="viewport-panel"><div class="viewport-top"><span>3D WORKSPACE</span><span id="status">Ready · Drag to rotate</span></div><div id="viewer"></div><div class="hint">Drag: rotate · Scroll: zoom · Right-drag: pan</div></section>
+<aside>
+<section class="panel"><h2>Phone dimensions</h2><p class="muted">Measurements in millimetres</p>
+<label>Height <output id="heightOut">150</output><input id="height" type="range" min="120" max="180" value="150"></label>
+<label>Width <output id="widthOut">72</output><input id="width" type="range" min="60" max="90" value="72"></label>
+<label>Thickness <output id="thicknessOut">12</output><input id="thickness" type="range" min="7" max="20" value="12"></label></section>
+<section class="panel"><h2>Modules</h2><p class="muted">Toggle parts to explore the internal layout.</p><div id="moduleList"></div></section>
+<section class="panel"><h2>Selected module</h2><div id="selectionName">Phone body</div><p class="muted" id="selectionInfo">Main enclosure that holds the components.</p></section>
+<section class="panel note"><strong>Prototype note</strong><p>Visual concept only. Confirm real board, connector, battery and camera dimensions before fabrication. This model is not an engineering-ready enclosure.</p></section>
+</aside></main><footer>Built for learning · Three.js · Runs in your browser</footer>
+<script type="module" src="./app.js"></script>
+</body></html>
