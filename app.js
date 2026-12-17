@@ -59,6 +59,19 @@ const processorMaterial=chip.clone();
 processorMaterial.emissive=new THREE.Color(0x000000);
 processorMaterial.emissiveIntensity=.75;
 const processor=box('RP3A0-AU processor package',12.2,1.65,12.2,-8,1.38,-.1,processorMaterial);
+// Internal memory die representation: 512 MB LPDDR2 is integrated within the RP3A0 SiP.
+// This is an illustrative internal layer, not a separately mounted RAM component.
+const ramDieMaterial=new THREE.MeshStandardMaterial({color:0x343b48,metalness:.28,roughness:.32});
+const ramDie=new THREE.Mesh(new THREE.BoxGeometry(5.2,.22,5.2),ramDieMaterial);
+ramDie.name='Integrated 512 MB LPDDR2 RAM die (inside RP3A0 SiP)';
+ramDie.position.set(-8,2.02,-.1);
+board.add(ramDie);
+const ramDieEdge=new THREE.LineSegments(
+ new THREE.EdgesGeometry(new THREE.BoxGeometry(5.2,.22,5.2)),
+ new THREE.LineBasicMaterial({color:0x8bb8d8})
+);
+ramDieEdge.position.copy(ramDie.position);
+board.add(ramDieEdge);
 const processorOutline=new THREE.LineSegments(
  new THREE.EdgesGeometry(new THREE.BoxGeometry(12.5,1.9,12.5)),
  new THREE.LineBasicMaterial({color:0xffc85a})
