@@ -340,6 +340,27 @@ for(const x of [-11,11]){
  terminal.position.set(x,2.2,0);
  speakerGroup.add(terminal);
 }
+// Generic mono audio power-amplifier module; exact IC, gain, supply range and speaker impedance must match the selected board.
+const ampGroup=new THREE.Group();
+ampGroup.name='Mono audio amplifier module (generic; verify exact board and speaker match)';
+ampGroup.position.set(-56,8,-12);
+scene.add(ampGroup);
+const ampPcb=new THREE.Mesh(new THREE.BoxGeometry(28,1.2,19),material(0x087747,.08,.72));
+ampPcb.name='Audio amplifier PCB';
+ampGroup.add(ampPcb);
+function ampPart(name,w,h,d,x,y,z,mat){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ m.name=name;m.position.set(x,y,z);ampGroup.add(m);return m;
+}
+ampPart('Audio amplifier IC package',7,1.6,7,-2,1.4,-1,chip);
+ampPart('Audio input capacitor',3,2.1,3,-10,1.8,-5,ivory);
+ampPart('Audio output capacitor',4,2.4,4,8,1.9,-5,ivory);
+ampPart('Speaker output connector (illustrative)',6,3.2,5,10,1.8,6,metal);
+ampPart('Power input connector (illustrative)',6,3.2,5,-11,1.8,6,metal);
+ampPart('Audio input connector (illustrative)',5,2.8,4,0,1.6,7,steel);
+for(let i=0;i<3;i++){
+ ampPart('Amplifier passive component',2,.65,1.4,-7+i*5,.98,1,i%2?dark:gold);
+}
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
