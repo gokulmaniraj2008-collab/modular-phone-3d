@@ -406,6 +406,56 @@ const antennaCableCurve=new THREE.CatmullRomCurve3([
 const antennaCable=new THREE.Mesh(new THREE.TubeGeometry(antennaCableCurve,20,.42,8,false),black);
 antennaCable.name='RF coax pigtail (connector compatibility must be verified)';
 antennaGroup.add(antennaCable);
+// Cellular expansion: generic LTE modem plus nano-SIM socket. Pi Zero 2 W has no native SIM/cellular radio.
+const cellularGroup=new THREE.Group();
+cellularGroup.name='LTE cellular modem and nano-SIM reader (generic; verify modem bands, carrier and pinout)';
+cellularGroup.position.set(58,8,88);
+scene.add(cellularGroup);
+const cellularPcb=new THREE.Mesh(new THREE.BoxGeometry(34,1.2,25),material(0x087747,.08,.72));
+cellularPcb.name='LTE modem breakout PCB';
+cellularGroup.add(cellularPcb);
+const modemShield=new THREE.Mesh(new THREE.BoxGeometry(17,3.2,14),metal);
+modemShield.name='LTE modem RF shield';
+modemShield.position.set(-4,2.1,-1);
+cellularGroup.add(modemShield);
+const simSocket=new THREE.Mesh(new THREE.BoxGeometry(15,1.6,12),steel);
+simSocket.name='Nano-SIM card socket';
+simSocket.position.set(10,1.5,2);
+cellularGroup.add(simSocket);
+const simCard=new THREE.Mesh(new THREE.BoxGeometry(11,.45,8),gold);
+simCard.name='Nano-SIM card (removable)';
+simCard.position.set(10,2.5,2);
+cellularGroup.add(simCard);
+const modemConnector=new THREE.Mesh(new THREE.BoxGeometry(6,3,5),black);
+modemConnector.name='Modem host interface connector (USB/UART depends on module)';
+modemConnector.position.set(-15,1.8,7);
+cellularGroup.add(modemConnector);
+const rfPort=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,4,20),metal);
+rfPort.name='LTE antenna RF connector';
+rfPort.rotation.z=Math.PI/2;
+rfPort.position.set(-4,2,13);
+cellularGroup.add(rfPort);
+
+// Conceptual interconnect harness: lines indicate subsystem relationships, not validated pin-to-pin wiring.
+const harnessMat=(color)=>new THREE.MeshStandardMaterial({color,metalness:.12,roughness:.55});
+function harness(name,points,color,radius=.42){
+ const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+ const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,36,radius,8,false),harnessMat(color));
+ cable.name=name+' (conceptual route; verify exact pinout before assembly)';
+ scene.add(cable);
+ return cable;
+}
+// Battery -> charger -> 5V boost -> master switch -> Pi power input.
+harness('Battery positive lead to charger B+',[[ -5,9,-52],[18,13,-48],[40,12,-47],[56,9,-47]],0xc83232);
+harness('Battery negative lead to charger B-',[[ -5,7,-54],[18,7,-55],[40,7,-53],[56,7,-50]],0x202428);
+harness('Charger protected output to boost input',[[56,8,-40],[57,8,-30],[57,8,-22]],0xc83232);
+harness('Regulated 5V path through power switch to Pi PWR IN',[[57,8,-1],[56,9,8],[56,9,22],[32,10,26],[10,5,22],[-8,2,14]],0xe0b23d);
+harness('Common ground return to Pi',[[56,6,-4],[56,5,10],[56,6,22],[30,5,29],[8,4,20]],0x30363b);
+// Audio, microphone, cellular and RF subsystem links.
+harness('Audio amplifier output to speaker',[[ -42,10,-12],[-48,11,-2],[-48,11,12],[-56,10,25]],0x4a9bd4);
+harness('Microphone signal link to Pi audio interface',[[ -56,9,58],[-45,10,48],[-32,8,30],[-18,4,14]],0x66b77a,.32);
+harness('LTE modem host data link to Pi (USB/UART choice depends on modem)',[[58,9,88],[44,10,72],[30,8,50],[18,5,26],[2,3,16]],0x9b79d0,.5);
+harness('LTE modem RF coax to external antenna',[[54,10,101],[62,12,88],[68,12,72],[68,11,58]],0x262b30,.32);
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
