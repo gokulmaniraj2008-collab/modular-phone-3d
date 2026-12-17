@@ -1,155 +1,39 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { STLExporter } from 'three/addons/exporters/STLExporter.js';
-
-const host = document.querySelector('#viewer');
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#0e1729');
-const camera = new THREE.PerspectiveCamera(38, host.clientWidth / host.clientHeight, 0.1, 1000);
-camera.position.set(175, 145, 205);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(host.clientWidth, host.clientHeight);
-host.appendChild(renderer.domElement);
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.target.set(0, 0, 0);
-
-scene.add(new THREE.HemisphereLight(0xffffff, 0x53617d, 2));
-const keyLight = new THREE.DirectionalLight(0xffffff, 2);
-keyLight.position.set(100, 160, 120);
-scene.add(keyLight);
-const grid = new THREE.GridHelper(260, 26, 0x34445f, 0x233149);
-grid.position.y = -82;
-scene.add(grid);
-
-const root = new THREE.Group();
-scene.add(root);
-const phone = { height: 150, width: 72, thickness: 12 };
-const enabled = { display: true, board: true, battery: true, camera: true, speaker: true };
-const materials = {
- body: new THREE.MeshStandardMaterial({ color: 0x27364d, metalness: .55, roughness: .35 }),
- display: new THREE.MeshStandardMaterial({ color: 0x172d42, metalness: .25, roughness: .2 }),
- board: new THREE.MeshStandardMaterial({ color: 0x167b65, roughness: .7 }),
- battery: new THREE.MeshStandardMaterial({ color: 0xb7c4d4, metalness: .25, roughness: .45 }),
- camera: new THREE.MeshStandardMaterial({ color: 0x17202d, metalness: .8, roughness: .2 }),
- speaker: new THREE.MeshStandardMaterial({ color: 0x9ba9bc, metalness: .7, roughness: .35 })
-};
-const parts = {};
-function addPart(name, geometry, material, position) {
- const mesh = new THREE.Mesh(geometry, material);
- mesh.name = name;
- mesh.userData.label = name;
- mesh.position.set(...position);
- root.add(mesh);
- parts[name] = mesh;
- return mesh;
-}
-function rebuild() {
- root.clear();
- Object.keys(parts).forEach(k => delete parts[k]);
- const { height: h, width: w, thickness: t } = phone;
- const body = addPart('Phone body', new THREE.BoxGeometry(w, t, h), materials.body, [0, 0, 0]);
- if (enabled.display) addPart('Display', new THREE.BoxGeometry(w - 7, .8, h - 16), materials.display, [0, t / 2 + .45, 0]);
- if (enabled.board) addPart('Main board', new THREE.BoxGeometry(w * .76, 2, h * .25), materials.board, [0, -t / 2 - 1, -h * .31]);
- if (enabled.battery) addPart('Battery', new THREE.BoxGeometry(w * .72, 4, h * .43), materials.battery, [0, -t / 2 - 2, 0]);
- if (enabled.camera) {
-  addPart('Camera module', new THREE.CylinderGeometry(6, 6, 4, 32), materials.camera, [w * .31, t / 2 + 2, h * .39]);
-  addPart('Camera lens', new THREE.CylinderGeometry(3, 3, 1, 32), materials.display, [w * .31, t / 2 + 4, h * .39]);
- }
- if (enabled.speaker) addPart('Speaker', new THREE.BoxGeometry(w * .55, 2, 5), materials.speaker, [0, -t / 2 - 1, h * .43]);
- const outline = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), new THREE.LineBasicMaterial({ color: 0x8ba4c9 }));
- body.add(outline);
-}
-rebuild();
-
-const labels = { display: 'Display', board: 'Main board', battery: 'Battery', camera: 'Camera module', speaker: 'Speaker' };
-const list = document.querySelector('#moduleList');
-list.innerHTML = Object.entries(labels).map(([key, name]) =>
- '<div class="module-row"><input type="checkbox" data-key="' + key + '" checked><span>' + name + '</span><button type="button" data-select="' + name + '">Select</button></div>'
-).join('');
-list.addEventListener('change', event => {
- const key = event.target.dataset.key;
- if (key) { enabled[key] = event.target.checked; rebuild(); }
-});
-list.addEventListener('click', event => {
- const name = event.target.dataset.select;
- if (name) selectPart(name);
-});
-function selectPart(name) {
- document.querySelector('#selectionName').textContent = name;
- const descriptions = {
-  'Phone body': 'Main enclosure; adjust its dimensions with the sliders.',
-  'Display': 'Front display placeholder.',
-  'Main board': 'Generic controller board placeholder.',
-  'Battery': 'Generic battery pack placeholder.',
-  'Camera module': 'Camera and lens placeholder.',
-  'Camera lens': 'Camera lens placeholder.',
-  'Speaker': 'Small speaker placeholder.'
- };
- document.querySelector('#selectionInfo').textContent = descriptions[name] || 'Component placeholder.';
-}
-selectPart('Phone body');
-
-const sliders = [
- ['height', 'height', 'heightOut'],
- ['width', 'width', 'widthOut'],
- ['thickness', 'thickness', 'thicknessOut']
-];
-sliders.forEach(([id, property, output]) => {
- document.getElementById(id).addEventListener('input', event => {
-  phone[property] = Number(event.target.value);
-  document.getElementById(output).value = event.target.value;
-  rebuild();
- });
-});
-document.querySelector('#resetView').addEventListener('click', () => {
- camera.position.set(175, 145, 205);
- controls.target.set(0, 0, 0);
- controls.update();
-});
-document.querySelector('#exportStl').addEventListener('click', () => {
- const exporter = new STLExporter();
- const data = exporter.parse(root, { binary: true });
- const blob = new Blob([data], { type: 'model/stl' });
- const url = URL.createObjectURL(blob);
- const link = document.createElement('a');
- link.href = url;
- link.download = 'modular-phone-concept.stl';
- link.click();
- URL.revokeObjectURL(url);
- document.querySelector('#status').textContent = 'STL export created';
-});
-
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-renderer.domElement.addEventListener('click', event => {
- const rect = renderer.domElement.getBoundingClientRect();
- pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
- pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
- raycaster.setFromCamera(pointer, camera);
- const hit = raycaster.intersectObjects(root.children, true).find(item => {
-  let node = item.object;
-  while (node && !node.userData.label) node = node.parent;
-  return Boolean(node);
- });
- if (hit) {
-  let node = hit.object;
-  while (node && !node.userData.label) node = node.parent;
-  if (node) selectPart(node.userData.label);
- }
-});
-function resize() {
- const width = host.clientWidth;
- const height = host.clientHeight;
- camera.aspect = width / height;
- camera.updateProjectionMatrix();
- renderer.setSize(width, height);
-}
-new ResizeObserver(resize).observe(host);
-function animate() {
- requestAnimationFrame(animate);
- controls.update();
- renderer.render(scene, camera);
-}
-animate();
+const host=document.querySelector('#viewer');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0e1729');
+const camera=new THREE.PerspectiveCamera(38,host.clientWidth/host.clientHeight,.1,1000);camera.position.set(75,65,90);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(host.clientWidth,host.clientHeight);host.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,0,0);
+scene.add(new THREE.HemisphereLight(0xffffff,0x53617d,2));const light=new THREE.DirectionalLight(0xffffff,2.3);light.position.set(80,100,90);scene.add(light);
+const grid=new THREE.GridHelper(130,26,0x34445f,0x233149);grid.position.y=-8;scene.add(grid);
+const board=new THREE.Group();scene.add(board);
+const mat=(color,metalness=0,roughness=.6)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
+const pcb=mat(0x167b58,.15,.65),black=mat(0x151b25,.25,.4),silver=mat(0x9ba8b8,.7,.3),gold=mat(0xc49a45,.65,.35),white=mat(0xdce5e8,.1,.5);
+function box(name,w,h,d,x,y,z,material){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.name=name;m.position.set(x,y,z);board.add(m);return m;}
+function cylinder(name,r,h,x,y,z,material){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,24),material);m.name=name;m.position.set(x,y,z);board.add(m);return m;}
+// Approximate Zero 2 W PCB outline and mounting holes
+box('Green PCB',65,1.2,30,0,0,0,pcb);
+const holeMat=mat(0x0e1729);for(const x of [-29,29])for(const z of [-12,12])cylinder('Mounting hole',1.5,1.4,x,.1,z,holeMat);
+// Main processor and RAM packages
+box('BCM2710A1 processor',10,1.6,10,-7,.95,-2,black);
+box('LPDDR2 RAM',8,1.4,8,7,.9,-2,black);
+box('Power management IC',5,1.1,5,20,.85,-7,black);
+box('Wireless module',9,1.1,7,20,.85,4,black);
+// Mini HDMI and micro USB connector housings along board edge
+box('Mini HDMI connector',9,3.4,5,-27,1.3,-10,silver);
+box('USB power connector',7,3.2,5,-13,1.2,-10,silver);
+box('USB OTG connector',7,3.2,5,-3,1.2,-10,silver);
+// Camera ribbon connector
+box('CSI camera connector',17,2,4,19,1.2,-11,black);
+box('CSI latch',16,.8,1,19,2.4,-11,white);
+// GPIO through-hole header representation
+for(let i=0;i<20;i++){const x=-22+(i%2)*2.54;const z=10-Math.floor(i/2)*1.0;box('GPIO pin',.7,3,.7,x,1.8,z,gold);}
+box('GPIO header base',4,1.2,22,-21,.8,0,black);
+// microSD slot on underside hint, positioned as visible side detail
+box('microSD card slot',16,1.4,11,15,-1.2,0,silver);
+for(let i=0;i<14;i++)box('Small component',1.2,.7,1.1,-20+(i%7)*5,.9,5+Math.floor(i/7)*3,black);
+const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(65,1.2,30)),new THREE.LineBasicMaterial({color:0x8be0c0}));board.add(outline);
+const reset=()=>{camera.position.set(75,65,90);controls.target.set(0,0,0);controls.update();};document.querySelector('#resetView').addEventListener('click',reset);
+function resize(){const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}new ResizeObserver(resize).observe(host);
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
