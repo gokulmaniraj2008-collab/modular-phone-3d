@@ -361,6 +361,28 @@ ampPart('Audio input connector (illustrative)',5,2.8,4,0,1.6,7,steel);
 for(let i=0;i<3;i++){
  ampPart('Amplifier passive component',2,.65,1.4,-7+i*5,.98,1,i%2?dark:gold);
 }
+// Generic MEMS microphone breakout representation; exact microphone interface and pinout depend on selected part.
+const micGroup=new THREE.Group();
+micGroup.name='MEMS microphone module (generic; verify interface and pinout)';
+micGroup.position.set(-56,8,58);
+scene.add(micGroup);
+const micPcb=new THREE.Mesh(new THREE.BoxGeometry(19,1.2,15),material(0x087747,.08,.72));
+micPcb.name='Microphone breakout PCB';
+micGroup.add(micPcb);
+const micCan=new THREE.Mesh(new THREE.BoxGeometry(5.2,2.4,5.2),metal);
+micCan.name='MEMS microphone package';
+micCan.position.set(0,1.8,0);
+micGroup.add(micCan);
+const micPort=new THREE.Mesh(new THREE.CylinderGeometry(1.1,.8,.18,24),black);
+micPort.name='Microphone acoustic port';
+micPort.position.set(0,3.05,0);
+micGroup.add(micPort);
+for(let i=0;i<4;i++){
+ const pad=new THREE.Mesh(new THREE.BoxGeometry(2.2,.18,3),gold);
+ pad.name='Microphone module connection pad';
+ pad.position.set(7.5,0,-5.2+i*3.45);
+ micGroup.add(pad);
+}
 // Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
