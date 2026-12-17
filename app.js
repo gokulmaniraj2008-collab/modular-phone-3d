@@ -1,39 +1,109 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
 const host=document.querySelector('#viewer');
-const scene=new THREE.Scene();scene.background=new THREE.Color('#101418');
-const camera=new THREE.PerspectiveCamera(38,host.clientWidth/host.clientHeight,.1,1000);camera.position.set(75,65,90);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(host.clientWidth,host.clientHeight);host.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,0,0);
-scene.add(new THREE.HemisphereLight(0xffffff,0x53617d,2));const light=new THREE.DirectionalLight(0xffffff,2.3);light.position.set(80,100,90);scene.add(light);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#101418');
+const camera=new THREE.PerspectiveCamera(34,host.clientWidth/host.clientHeight,.1,1000);
+camera.position.set(76,65,88);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(host.clientWidth,host.clientHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+host.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.dampingFactor=.06;
+controls.target.set(0,0,0);
+scene.add(new THREE.HemisphereLight(0xffffff,0x35443c,2.1));
+const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(45,90,55);scene.add(key);
+const fill=new THREE.DirectionalLight(0xb9d5ff,1.1);fill.position.set(-70,30,-45);scene.add(fill);
 
 const board=new THREE.Group();scene.add(board);
-const mat=(color,metalness=0,roughness=.6)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
-const pcb=mat(0x167b58,.15,.65),black=mat(0x151b25,.25,.4),silver=mat(0x9ba8b8,.7,.3),gold=mat(0xc49a45,.65,.35),white=mat(0xdce5e8,.1,.5);
-function box(name,w,h,d,x,y,z,material){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.name=name;m.position.set(x,y,z);board.add(m);return m;}
-function cylinder(name,r,h,x,y,z,material){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,24),material);m.name=name;m.position.set(x,y,z);board.add(m);return m;}
-// Approximate Zero 2 W PCB outline and mounting holes
-box('Green PCB',65,1.2,30,0,0,0,pcb);
-const holeMat=mat(0x0e1729);for(const x of [-29,29])for(const z of [-12,12])cylinder('Mounting hole',1.5,1.4,x,.1,z,holeMat);
-// Main processor and RAM packages
-box('BCM2710A1 processor',10,1.6,10,-7,.95,-2,black);
-box('LPDDR2 RAM',8,1.4,8,7,.9,-2,black);
-box('Power management IC',5,1.1,5,20,.85,-7,black);
-box('Wireless module',9,1.1,7,20,.85,4,black);
-// Mini HDMI and micro USB connector housings along board edge
-box('Mini HDMI connector',9,3.4,5,-27,1.3,-10,silver);
-box('USB power connector',7,3.2,5,-13,1.2,-10,silver);
-box('USB OTG connector',7,3.2,5,-3,1.2,-10,silver);
-// Camera ribbon connector
-box('CSI camera connector',17,2,4,19,1.2,-11,black);
-box('CSI latch',16,.8,1,19,2.4,-11,white);
-// GPIO through-hole header representation
-for(let i=0;i<20;i++){const x=-22+(i%2)*2.54;const z=10-Math.floor(i/2)*1.0;box('GPIO pin',.7,3,.7,x,1.8,z,gold);}
-box('GPIO header base',4,1.2,22,-21,.8,0,black);
-// microSD slot on underside hint, positioned as visible side detail
-box('microSD card slot',16,1.4,11,15,-1.2,0,silver);
-for(let i=0;i<14;i++)box('Small component',1.2,.7,1.1,-20+(i%7)*5,.9,5+Math.floor(i/7)*3,black);
-const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(65,1.2,30)),new THREE.LineBasicMaterial({color:0x8be0c0}));board.add(outline);
+const material=(color,metalness=0,roughness=.55)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
+const green=material(0x087747,.08,.72),dark=material(0x111820,.15,.38),chip=material(0x171b20,.15,.34),metal=material(0x9ba5aa,.82,.28),steel=material(0x69757b,.8,.3),gold=material(0xc89a45,.7,.28),ivory=material(0xe5e6d8,.05,.55),black=material(0x080b0e,.1,.3);
+function box(name,w,h,d,x,y,z,mat,bevel=false){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.name=name;mesh.position.set(x,y,z);board.add(mesh);return mesh;
+}
+function disc(name,r,h,x,y,z,mat){
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,32),mat);mesh.name=name;mesh.position.set(x,y,z);board.add(mesh);return mesh;
+}
+function line(points,color=0x57a77d,r=.11){
+ const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+ const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,5,false),material(color,.35,.45));board.add(mesh);
+}
+// 65 x 30 mm board; PCB thickness 1.2 mm
+box('Raspberry Pi Zero 2 W PCB',65,1.2,30,0,0,0,green);
+// Copper annular mounting holes with dark centres
+for(const x of [-28,28]) for(const z of [-11.5,11.5]){
+ disc('Mounting hole copper ring',2.05,.16,x,.68,z,gold);
+ disc('Mounting hole',1.45,.19,x,.77,z,black);
+}
+// Silkscreen and realistic copper routing on the exposed PCB
+for(let i=0;i<17;i++){
+ const x=-24+i*3;
+ line([[x,-.61,-7],[x+1.4,-.61,-4],[x+1.4,-.61,3],[x+3,-.61,6]],i%3===0?0x9b7438:0x2b9b69,.075);
+}
+for(let i=0;i<8;i++){
+ const x=-18+i*5;
+ box('Tiny SMD resistor',2.1,.55,1.05,x,.92,8, i%2?dark:steel);
+ box('Resistor end cap',.28,.58,1.1,x-1,.94,8,gold);
+ box('Resistor end cap',.28,.58,1.1,x+1,.94,8,gold);
+}
+// RP3A0 system-in-package (CPU and RAM integrated)
+box('RP3A0-AU system-in-package',12.2,1.65,12.2,-8,1.38,-.1,chip);
+box('RP3A0 top marking',7,.035,3.1,-8,2.23,-.3,material(0x222a30,.05,.7));
+// Raspberry Pi logo-like red mark on chip
+disc('Chip logo detail',.72,.045,-11.7,2.25,-3.8,material(0xb83c38,.05,.55));
+// RF shield can, centre-right
+box('Wireless RF shield can',13.8,1.35,11.2,9.5,1.22,-.4,metal);
+box('RF shield seam',13.2,.12,10.6,9.5,1.95,-.4,steel);
+// microSD metal socket on left edge
+box('microSD metal socket',15.2,1.6,10.4,-24.2,1.05,1.1,steel);
+box('microSD socket opening',.12,.8,8.4,-31.86,1.12,1.1,black);
+// CSI camera FPC connector on right edge
+box('CSI camera connector body',10.5,1.35,4.2,25.3,1.05,-4.8,black);
+box('CSI connector white latch',10.2,.65,1.05,25.3,2.02,-6.2,ivory);
+for(let i=0;i<22;i++)box('CSI gold contact',.22,.08,.65,20.5+i*.46,1.82,-4.1,gold);
+// Mini HDMI and dual micro USB ports at lower edge
+function port(name,x,w,h,z=13.2){
+ box(name+' metal shell',w,h,5.4,x,1.45,z,metal);
+ box(name+' dark opening',w*.72,h*.48,.16,x,1.45,z+2.75,black);
+ box(name+' inner tongue',w*.48,.22,.18,x,1.25,z+2.83,ivory);
+}
+port('Mini HDMI',-22,9.4,3.5);
+port('Micro USB power',-8.5,7.4,3.1);
+port('USB OTG',2.3,7.4,3.1);
+// Unpopulated 2x20 GPIO footprint: plated through-holes, no installed pins
+for(let row=0;row<2;row++)for(let col=0;col<20;col++){
+ const x=-24.13+col*2.54,z=-11.1+row*2.54;
+ disc('GPIO plated pad',.78,.09,x,.66,z,gold);
+ disc('GPIO through hole',.39,.11,x,.72,z,black);
+}
+// Small ICs, inductors, capacitors and connectors
+box('Power management IC',4.1,.9,3.6,18,1.05,7,chip);
+box('Power inductor',3.4,1.1,3.2,14,1.15,7,steel);
+for(let i=0;i<12;i++){
+ const x=13+(i%4)*3.1,z=-8+Math.floor(i/4)*3.4;
+ box('Small SMD component',1.25,.55,1.05,x,.93,z,i%2?dark:ivory);
+ box('Solder pad',.45,.12,1.1,x-0.82,.66,z,gold);
+ box('Solder pad',.45,.12,1.1,x+0.82,.66,z,gold);
+}
+// Fine white silkscreen marks around the main packages
+const ink=material(0xd7e4d9,.05,.7);
+for(let i=0;i<6;i++)box('Silkscreen marking',1.3,.025,.12,-17+i*2.1, .625,7,ink);
+// Board edge copper and subtle PCB outline
+const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(65,1.2,30)),new THREE.LineBasicMaterial({color:0x78b997}));
+board.add(edge);
+board.rotation.y=-.12;
 
-function resize(){const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}new ResizeObserver(resize).observe(host);
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
+function resize(){
+ const w=host.clientWidth,h=host.clientHeight;
+ camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
+}
+new ResizeObserver(resize).observe(host);
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
+animate();
