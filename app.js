@@ -1,13 +1,23 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { componentCatalog, conceptualRoutes, verifiedPiFacts } from './src/catalog.js';
 
 const host=document.querySelector('#viewer');
 const scene=new THREE.Scene();
 scene.background=new THREE.Color('#ffffff');
-const camera=new THREE.PerspectiveCamera(34,host.clientWidth/host.clientHeight,.1,1000);
+const camera=new THREE.PerspectiveCamera(34,host.clientWidth/host.clientHeight,.1,1600);
 camera.position.set(145,125,165);
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+let renderer;
+try {
+ renderer=new THREE.WebGLRenderer({antialias:window.devicePixelRatio<1.5,powerPreference:'low-power'});
+} catch(error) {
+ const errorBox=document.querySelector('#render-error');
+ const errorMessage=document.querySelector('#render-error-message');
+ errorBox.hidden=false;
+ errorMessage.textContent='WebGL could not start. Try a browser with hardware acceleration enabled.';
+ throw error;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
 renderer.setSize(host.clientWidth,host.clientHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -35,7 +45,7 @@ function line(points,color=0x57a77d,r=.11){
  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
  const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,5,false),material(color,.35,.45));board.add(mesh);
 }
-// 65 x 30 mm board; PCB thickness 1.2 mm
+// 65 x 30 mm board outline; 1.2 mm thickness is an illustrative geometry value.
 box('Raspberry Pi Zero 2 W PCB',65,1.2,30,0,0,0,green);
 // Copper annular mounting holes with dark centres
 // Official drawing: 65 x 30 mm PCB; hole centres are 3.5 mm from each edge (58 x 23 mm pattern).
@@ -171,10 +181,13 @@ for(let i=0;i<6;i++)box('Silkscreen marking',1.3,.025,.12,-17+i*2.1, .625,7,ink)
 const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(65,1.2,30)),new THREE.LineBasicMaterial({color:0x78b997}));
 board.add(edge);
 board.rotation.y=-.12;
+cameraModule.position.applyAxisAngle(new THREE.Vector3(0,1,0),-.12);
+board.remove(cameraModule);
+scene.add(cameraModule);
+cameraModule.rotation.y=-.12;
 
-// Separate exploded touchscreen module: OSOYOO 3.5-inch HDMI capacitive model.
-// Manufacturer outline: 93.44 x 60.00 x 7.00 mm; not assumed to be the user's
-// exact purchased unit until its model number is confirmed.
+// Generic illustrative 3.5-inch HDMI touchscreen; no exact display SKU is verified.
+// The 93.44 x 60.00 mm board outline is a visual reference, not a confirmed product dimension.
 const display=new THREE.Group();
 scene.add(display);
 display.position.set(0,22,0);
@@ -515,12 +528,382 @@ for(const x of [-3,3]){
  pad.position.set(x,-9,0);
  vibrationGroup.add(pad);
 }
-// Processor tap-to-highlight remains enabled.
 function resize(){
  const w=host.clientWidth,h=host.clientHeight;
+ if(!w||!h)return;
  camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
 }
 new ResizeObserver(resize).observe(host);
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
+
+const components=[
+ {id:'pi-board',root:board},
+ {id:'display',root:display},
+ {id:'camera',root:cameraModule},
+ {id:'battery',root:batteryGroup},
+ {id:'charger',root:chargeBoard},
+ {id:'boost',root:boostBoard},
+ {id:'switch',root:powerSwitch},
+ {id:'speaker',root:speakerGroup},
+ {id:'amplifier',root:ampGroup},
+ {id:'microphone',root:micGroup},
+ {id:'wifi-antenna',root:antennaGroup},
+ {id:'lte',root:cellularGroup},
+ {id:'usb-c',root:usbCGroup},
+ {id:'vibration',root:vibrationGroup}
+].map(item=>({...item,...componentCatalog.find(entry=>entry.id===item.id)}));
+const rootToComponent=new Map(components.map(component=>[component.root,component]));
+const homePositions=new Map(components.map(component=>[component.id,component.root.position.clone()]));
+const listElement=document.querySelector('#component-list');
+const detailsPanel=document.querySelector('#details-panel');
+const detailsEmpty=document.querySelector('#details-empty');
+const detailsContent=document.querySelector('#details-content');
+const wiringPanel=document.querySelector('#wiring-panel');
+const raycaster=new THREE.Raycaster();
+const pointer=new THREE.Vector2();
+const dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+const dragOffset=new THREE.Vector3();
+const dragPoint=new THREE.Vector3();
+const pointerDown=new THREE.Vector2();
+const selectionBox=new THREE.BoxHelper(board,0x1b8a6d);
+selectionBox.visible=false;
+scene.add(selectionBox);
+let selectedComponent=null;
+let selectedPart='';
+let moving=false;
+let pointerMoved=false;
+let dragged=false;
+let toastTimer;
+const routeObjects=[];
+scene.traverse(object=>{
+ if(object.isMesh&&(/conceptual route|HDMI to full-size HDMI|USB touch data cable|Camera FPC ribbon/.test(object.name)))routeObjects.push(object);
+});
+
+function showToast(message){
+ const toast=document.querySelector('#toast');
+ toast.textContent=message;
+ toast.classList.add('visible');
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>toast.classList.remove('visible'),2200);
+}
+function findComponent(object){
+ for(let node=object;node;node=node.parent){
+  const found=rootToComponent.get(node);
+  if(found)return found;
+ }
+ return null;
+}
+function setSelected(component,part=''){
+ selectedComponent=component;
+ selectedPart=part;
+ selectionBox.visible=Boolean(component);
+ if(component){
+  selectionBox.setFromObject(component.root);
+  document.querySelectorAll('.component-row').forEach(row=>row.classList.toggle('selected',row.dataset.component===component.id));
+  document.querySelector('#detail-name').textContent=component.name;
+  document.querySelector('#detail-kind').textContent=part&&part!==component.name?`${component.kind} · ${part}`:component.kind;
+  document.querySelector('#detail-dimensions').textContent=component.dimensions;
+  document.querySelector('#detail-description').textContent=component.detail;
+  const confidence=document.querySelector('#detail-confidence');
+  confidence.textContent=component.confidence;
+  confidence.classList.toggle('verified',component.confidence==='Verified outline');
+  const source=document.querySelector('#detail-source');
+  if(component.source){
+   source.href=component.source;
+   source.textContent=`${component.sourceLabel} ↗`;
+   source.hidden=false;
+  }else source.hidden=true;
+  detailsEmpty.hidden=true;
+  detailsContent.hidden=false;
+  detailsPanel.hidden=false;
+  selectionBox.setFromObject(component.root);
+ }else{
+  document.querySelectorAll('.component-row').forEach(row=>row.classList.remove('selected'));
+  detailsContent.hidden=true;
+  detailsEmpty.hidden=false;
+  detailsPanel.hidden=false;
+  document.querySelector('#move-component').setAttribute('aria-pressed','false');
+  document.querySelector('#toggle-move').setAttribute('aria-pressed','false');
+  moving=false;
+ }
+}
+function updateComponentCount(){
+ const visible=components.filter(component=>component.root.visible).length;
+ document.querySelector('#component-count').textContent=`${visible}/${components.length}`;
+}
+function buildComponentList(){
+ listElement.replaceChildren();
+ for(const component of components){
+  const row=document.createElement('div');
+  row.className='component-row';
+  row.dataset.component=component.id;
+  const select=document.createElement('button');
+  select.type='button';
+  select.className='component-select';
+  select.setAttribute('aria-label',`Inspect ${component.name}`);
+  const name=document.createElement('span');
+  name.className='component-name';
+  name.textContent=component.name;
+  const meta=document.createElement('span');
+  meta.className='component-meta';
+  meta.textContent=component.kind;
+  if(component.confidence!=='Verified outline'){
+   const tag=document.createElement('span');
+   tag.className='confidence-mini';
+   tag.textContent='ILLUSTRATIVE';
+   meta.append(tag);
+  }
+  select.append(name,meta);
+  select.addEventListener('click',()=>setSelected(component,component.name));
+  const visibility=document.createElement('button');
+  visibility.type='button';
+  visibility.className='visibility-button';
+  visibility.setAttribute('aria-label',`${component.root.visible?'Remove':'Add'} ${component.name} ${component.root.visible?'from':'to'} view`);
+  visibility.setAttribute('aria-pressed',String(component.root.visible));
+  visibility.textContent=component.root.visible?'◉':'○';
+  visibility.addEventListener('click',()=>{
+   component.root.visible=!component.root.visible;
+   visibility.textContent=component.root.visible?'◉':'○';
+   visibility.setAttribute('aria-pressed',String(component.root.visible));
+   visibility.setAttribute('aria-label',`${component.root.visible?'Remove':'Add'} ${component.name} ${component.root.visible?'from':'to'} view`);
+   if(!component.root.visible&&selectedComponent===component)setSelected(null);
+   updateComponentCount();
+  });
+  row.append(select,visibility);
+  listElement.append(row);
+ }
+ updateComponentCount();
+}
+function populateWiringReference(){
+ const facts=document.querySelector('#verified-facts');
+ const routes=document.querySelector('#route-list');
+ for(const fact of verifiedPiFacts){
+  const row=document.createElement('article');
+  row.className='reference-row';
+  const title=document.createElement('strong');
+  title.textContent=fact.subject;
+  const copy=document.createElement('p');
+  copy.textContent=fact.value;
+  const link=document.createElement('a');
+  link.href=fact.source;
+  link.target='_blank';
+  link.rel='noreferrer';
+  link.textContent=`${fact.sourceLabel} ↗`;
+  row.append(title,copy,link);
+  facts.append(row);
+ }
+ for(const route of conceptualRoutes){
+  const row=document.createElement('article');
+  row.className='route-row';
+  const title=document.createElement('strong');
+  title.textContent=route.name;
+  const copy=document.createElement('p');
+  copy.textContent=route.signal;
+  const status=document.createElement('span');
+  status.textContent=route.status;
+  row.append(title,copy,status);
+  routes.append(row);
+ }
+}
+function componentForIntersection(event){
+ const rect=renderer.domElement.getBoundingClientRect();
+ pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects(components.map(component=>component.root),true);
+ return hits.length?{component:findComponent(hits[0].object),object:hits[0].object,point:hits[0].point}:null;
+}
+function focusObject(object){
+ scene.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(object);
+ if(bounds.isEmpty())return;
+ const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+ const direction=camera.position.clone().sub(controls.target).normalize();
+ const distance=Math.max(sphere.radius*2.7,sphere.radius/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*1.12,35);
+ controls.target.copy(sphere.center);
+ camera.position.copy(sphere.center).addScaledVector(direction,distance);
+ camera.near=Math.max(.1,distance/1500);
+ camera.far=Math.max(1600,distance*6);
+ camera.updateProjectionMatrix();
+ controls.update();
+}
+function fitAssembly(){
+ scene.updateMatrixWorld(true);
+ const bounds=new THREE.Box3();
+ for(const component of components)if(component.root.visible)bounds.expandByObject(component.root);
+ if(bounds.isEmpty())return;
+ const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+ const direction=camera.position.clone().sub(controls.target).normalize();
+ const distance=Math.max(sphere.radius/Math.sin(THREE.MathUtils.degToRad(camera.fov/2))*1.1,80);
+ controls.target.copy(sphere.center);
+ camera.position.copy(sphere.center).addScaledVector(direction,distance);
+ camera.near=Math.max(.1,distance/1500);
+ camera.far=Math.max(1800,distance*5);
+ camera.updateProjectionMatrix();
+ controls.update();
+}
+function setMoveMode(enabled){
+ moving=Boolean(enabled&&selectedComponent);
+ document.querySelector('#toggle-move').setAttribute('aria-pressed',String(moving));
+ document.querySelector('#move-component').setAttribute('aria-pressed',String(moving));
+ renderer.domElement.style.cursor=moving?'grab':'';
+ if(moving)showToast('Move mode: drag the selected component');
+}
+function savedAssembly(){
+ return {
+  version:1,
+  components:Object.fromEntries(components.map(component=>[component.id,{
+   visible:component.root.visible,
+   position:component.root.position.toArray()
+  }]))
+ };
+}
+function restoreAssembly(data){
+ if(!data||data.version!==1||!data.components||typeof data.components!=='object')throw new Error('Saved assembly has an unsupported format.');
+ for(const component of components){
+  const state=data.components[component.id];
+  if(!state)continue;
+  if(typeof state.visible==='boolean')component.root.visible=state.visible;
+  if(Array.isArray(state.position)&&state.position.length===3&&state.position.every(Number.isFinite))component.root.position.fromArray(state.position);
+ }
+ buildComponentList();
+ setSelected(null);
+}
+function saveAssembly(){
+ try{
+  localStorage.setItem('modular-phone-assembly-v1',JSON.stringify(savedAssembly()));
+  document.querySelector('#save-status').textContent='SAVED LOCALLY';
+  showToast('Assembly saved on this device');
+ }catch(error){
+  showToast(`Could not save assembly: ${error.message}`);
+ }
+}
+function resetAssembly(){
+ for(const component of components){
+  component.root.position.copy(homePositions.get(component.id));
+  component.root.visible=true;
+ }
+ buildComponentList();
+ setSelected(null);
+ document.querySelector('#save-status').textContent='LOCAL ONLY';
+ fitAssembly();
+ showToast('Default assembly restored');
+}
+function openWiring(){
+ wiringPanel.hidden=false;
+ detailsPanel.hidden=true;
+}
+function closeWiring(){
+ wiringPanel.hidden=true;
+ detailsPanel.hidden=!selectedComponent;
+}
+
+buildComponentList();
+populateWiringReference();
+try{
+ const saved=localStorage.getItem('modular-phone-assembly-v1');
+ if(saved){
+  restoreAssembly(JSON.parse(saved));
+  document.querySelector('#save-status').textContent='SAVED LOCALLY';
+ }
+}catch(error){
+ showToast(`Could not restore saved assembly: ${error.message}`);
+}
+fitAssembly();
+
+document.querySelector('#save-assembly').addEventListener('click',saveAssembly);
+document.querySelector('#reset-assembly').addEventListener('click',resetAssembly);
+document.querySelector('#home-view').addEventListener('click',fitAssembly);
+document.querySelector('#focus-selected').addEventListener('click',()=>selectedComponent?focusObject(selectedComponent.root):fitAssembly());
+document.querySelector('#open-wiring').addEventListener('click',openWiring);
+document.querySelector('#close-wiring').addEventListener('click',closeWiring);
+document.querySelector('#toggle-wiring').addEventListener('click',event=>{
+ const enabled=event.currentTarget.getAttribute('aria-pressed')!=='true';
+ event.currentTarget.setAttribute('aria-pressed',String(enabled));
+ routeObjects.forEach(route=>route.visible=enabled);
+ document.querySelector('#view-caption').textContent=enabled?'Exploded concept · units in mm where verified':'Exploded concept · routes hidden';
+});
+document.querySelector('#close-details').addEventListener('click',()=>setSelected(null));
+document.querySelector('#toggle-move').addEventListener('click',event=>setMoveMode(event.currentTarget.getAttribute('aria-pressed')!=='true'));
+document.querySelector('#move-component').addEventListener('click',()=>setMoveMode(!moving));
+document.querySelector('#show-all').addEventListener('click',()=>{
+ components.forEach(component=>component.root.visible=true);
+ buildComponentList();
+});
+document.querySelector('#hide-all').addEventListener('click',()=>{
+ for(const component of components)if(component.id!=='pi-board')component.root.visible=false;
+ setSelected(null);
+ buildComponentList();
+});
+document.querySelector('#collapse-components').addEventListener('click',event=>{
+ const collapsed=document.querySelector('.component-panel').classList.toggle('collapsed');
+ document.querySelector('#component-panel-body').hidden=collapsed;
+ event.currentTarget.setAttribute('aria-expanded',String(!collapsed));
+ event.currentTarget.setAttribute('aria-label',collapsed?'Expand components':'Collapse components');
+ event.currentTarget.textContent=collapsed?'›':'‹';
+});
+
+renderer.domElement.addEventListener('pointerdown',event=>{
+ pointerDown.set(event.clientX,event.clientY);
+ pointerMoved=false;
+ dragged=false;
+ if(!moving||!selectedComponent||event.button!==0)return;
+ const hit=componentForIntersection(event);
+ if(!hit||hit.component!==selectedComponent)return;
+ scene.updateMatrixWorld(true);
+ const worldPosition=selectedComponent.root.getWorldPosition(new THREE.Vector3());
+ dragPlane.constant=-worldPosition.y;
+ if(raycaster.ray.intersectPlane(dragPlane,dragPoint)){
+  dragOffset.copy(worldPosition).sub(dragPoint);
+  renderer.domElement.setPointerCapture(event.pointerId);
+  controls.enabled=false;
+  renderer.domElement.style.cursor='grabbing';
+  dragged=true;
+ }
+});
+renderer.domElement.addEventListener('pointermove',event=>{
+ if(!dragged){
+  if(Math.hypot(event.clientX-pointerDown.x,event.clientY-pointerDown.y)>4)pointerMoved=true;
+  return;
+ }
+ const rect=renderer.domElement.getBoundingClientRect();
+ pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+ raycaster.setFromCamera(pointer,camera);
+ if(!raycaster.ray.intersectPlane(dragPlane,dragPoint))return;
+ const desiredWorld=dragPoint.clone().add(dragOffset);
+ selectedComponent.root.parent.worldToLocal(desiredWorld);
+ selectedComponent.root.position.copy(desiredWorld);
+ selectionBox.setFromObject(selectedComponent.root);
+});
+function finishPointer(event){
+ if(dragged){
+  dragged=false;
+  controls.enabled=true;
+  renderer.domElement.style.cursor=moving?'grab':'';
+  if(renderer.domElement.hasPointerCapture(event.pointerId))renderer.domElement.releasePointerCapture(event.pointerId);
+  return;
+ }
+ if(pointerMoved)return;
+ const hit=componentForIntersection(event);
+ if(hit?.component)setSelected(hit.component,hit.object.name);
+ else setSelected(null);
+}
+renderer.domElement.addEventListener('pointerup',finishPointer);
+renderer.domElement.addEventListener('pointercancel',event=>{
+ dragged=false;
+ controls.enabled=true;
+ renderer.domElement.style.cursor=moving?'grab':'';
+ if(renderer.domElement.hasPointerCapture(event.pointerId))renderer.domElement.releasePointerCapture(event.pointerId);
+});
+window.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){
+  if(!wiringPanel.hidden)closeWiring();
+  else setMoveMode(false);
+ }
+});
+window.addEventListener('storage',event=>{
+ if(event.key!=='modular-phone-assembly-v1'||!event.newValue)return;
+ try{restoreAssembly(JSON.parse(event.newValue));}
+ catch(error){showToast(`Could not restore assembly: ${error.message}`);}
+});
 animate();
 
